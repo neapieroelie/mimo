@@ -456,21 +456,22 @@ export const useGame = create(
           availablePoints: s.availablePoints - points,
           jar: { ...s.jar, spent: (s.jar?.spent || 0) + (f.spend || 0) },
         };
-        let mess = false;
+        // the mess: the chore's own (a pizza box…) plus extra rubbish; some spreads to where you are
         const room = t.room || s.currentRoom;
-        if (f.mess) {
-          const here = room === s.currentRoom;
-          const data = here ? { placed: s.placed, clutter: s.clutter } : s.roomData?.[room];
-          if (data && data.clutter.length < CLUTTER.maxPiecesInRoom) {
-            const spot = findClutterSpot(data.placed, data.clutter, keepClear(data.placed, room), Date.now(), geomFor(room));
-            if (spot) {
-              const piece = { id: uid('mess'), assetId: f.mess, spot, sourcePurchaseId: 'forgot', createdAt: Date.now() };
-              if (here) patch.clutter = [...s.clutter, piece];
-              else patch.roomData = { ...s.roomData, [room]: { ...data, clutter: [...data.clutter, piece] } };
-              mess = true;
-            }
-          }
-        }
+        const pieces = [f.mess, ...Array.from({ length: CHORE_RULES.spreadPieces }, (_, i) => CHORE_RULES.spread[(Date.now() + i * 7 + id.length) % CHORE_RULES.spread.length])].filter(Boolean);
+        let mess = 0;
+        const drop = (roomId, assetId, n) => {
+          const here = roomId === s.currentRoom;
+          const data = here ? { placed: s.placed, clutter: patch.clutter || s.clutter } : (patch.roomData || s.roomData)?.[roomId];
+          if (!data || data.clutter.length >= CLUTTER.maxPiecesInRoom) return;
+          const spot = findClutterSpot(data.placed, data.clutter, keepClear(data.placed, roomId), Date.now() + n * 131, geomFor(roomId));
+          if (!spot) return;
+          const piece = { id: uid('mess'), assetId, spot, sourcePurchaseId: 'forgot', createdAt: Date.now() };
+          if (here) patch.clutter = [...data.clutter, piece];
+          else patch.roomData = { ...(patch.roomData || s.roomData), [roomId]: { ...data, clutter: [...data.clutter, piece] } };
+          mess += 1;
+        };
+        pieces.forEach((assetId, n) => drop(n === pieces.length - 1 && room !== s.currentRoom ? s.currentRoom : room, assetId, n));
         set(patch);
         return { id, line: f.line, points, spend: f.spend || 0, mess, room, tempt: !!f.tempt };
       },
