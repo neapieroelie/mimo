@@ -5,6 +5,7 @@ import { useUI } from './uiStore.js';
 import { CREDITS } from '../config/ui.js';
 import { ReceiptCard, ReceiptHeader, ReceiptFooter, MenuRow, Rule, ICONS } from './brand/Brand.jsx';
 import { useCloud, cloudConfigured, addEmail, sendSignInLink, signOut } from '../cloud/cloud.js';
+import { HowToPlayPage, WhatIsMimoPage } from './Help.jsx';
 
 export default function Menus() {
   const menu = useUI((s) => s.menu);
@@ -28,7 +29,10 @@ export default function Menus() {
     <div className={`menu-layer ${menu === 'start' ? 'start' : ''}`} onClick={(e) => { if (e.target === e.currentTarget && menu === 'settings') ui.closeMenu(); }}>
       <div ref={first}>
         <ReceiptCard role="dialog" aria-modal="true" aria-label={menu === 'start' ? 'Mimo start menu' : 'Settings'}>
-          {page === 'credits' ? <Credits /> : page === 'save' ? <SavePage /> : menu === 'start' ? <StartMain /> : <SettingsMain />}
+          {page === 'credits' ? <Credits /> : page === 'save' ? <SavePage />
+            : page === 'howto' ? <InfoPage title="HOW TO PLAY"><HowToPlayPage /></InfoPage>
+            : page === 'what' ? <InfoPage title="WHAT IS MIMO"><WhatIsMimoPage /></InfoPage>
+            : menu === 'start' ? <StartMain /> : <SettingsMain />}
         </ReceiptCard>
       </div>
     </div>
@@ -58,14 +62,19 @@ function StartMain() {
 
 function SettingsMain() {
   const ui = useUI.getState();
+  const rows = [
+    ['CONTINUE', () => ui.closeMenu()],
+    ['HOW TO PLAY', () => ui.setMenuPage('howto')],
+    ['WHAT IS MIMO', () => ui.setMenuPage('what')],
+    cloudConfigured && ['YOUR SAVE', () => ui.setMenuPage('save')],
+    ['CREDITS', () => ui.setMenuPage('credits')],
+    ['QUIT GAME', () => ui.openMenu('start')],
+  ].filter(Boolean);
   return (
     <>
       <ReceiptHeader title="SETTINGS" />
       <nav className="receipt-body" aria-label="Settings" style={{ paddingTop: 8 }}>
-        <MenuRow n={1} label="CONTINUE" onClick={() => ui.closeMenu()} />
-        {cloudConfigured && <MenuRow n={2} label="YOUR SAVE" onClick={() => ui.setMenuPage('save')} />}
-        <MenuRow n={cloudConfigured ? 3 : 2} label="CREDITS" onClick={() => ui.setMenuPage('credits')} />
-        <MenuRow n={cloudConfigured ? 4 : 3} label="QUIT GAME" onClick={() => ui.openMenu('start')} />
+        {rows.map(([label, onClick], i) => <MenuRow key={label} n={i + 1} label={label} onClick={onClick} />)}
       </nav>
       <Rule />
       <SoundRow />
@@ -90,6 +99,21 @@ function SoundRow() {
       </div>
       <p className="xs" style={{ textAlign: 'center', color: 'var(--text-secondary)', marginTop: -6, paddingBottom: 8 }}>No sounds yet: music and effects are still to come.</p>
     </div>
+  );
+}
+
+/** A settings page with a title, some content and BACK. */
+function InfoPage({ title, children }) {
+  const ui = useUI.getState();
+  return (
+    <>
+      <ReceiptHeader title={title} />
+      {children}
+      <nav className="receipt-body" style={{ padding: '4px 25px' }}>
+        <MenuRow n={1} label="BACK" onClick={() => ui.setMenuPage('main')} />
+      </nav>
+      <ReceiptFooter barcode={false} />
+    </>
   );
 }
 

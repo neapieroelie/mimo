@@ -19,6 +19,7 @@ import { actor } from './actorState.js';
 import { doorAt } from '../game/logic/rooms.js';
 import { stepIntoDoor, clearLockedNotice } from './travel.js';
 import { interact, nearestUsable, stopScript } from './interact.js';
+import { interactionFor } from '../config/interactions.js';
 
 const CLICK_SLOP = 6;
 const STRIDE = 0.34; // metres per full gait cycle
@@ -59,6 +60,10 @@ function useKeyboard() {
       // E: use the nearest thing (or stand up)
       if (k === 'e' && !e.repeat && !e.metaKey && !e.ctrlKey) {
         if (actor.script && actor.script.stage === 'sitting') { stopScript(); return; }
+        // a selected piece you can use comes first, then whatever is nearest
+        const sel = useUI.getState().selectedUid;
+        const selP = sel && useGame.getState().placed.find((x) => x.uid === sel);
+        if (selP && interactionFor(selP.itemId)) { interact(sel); return; }
         const near = nearestUsable();
         if (near) interact(near.uid);
         return;

@@ -5,7 +5,7 @@ import { SHOW_START_MENU } from '../config/ui.js';
 let toastId = 0;
 
 export const useUI = create((set, get) => ({
-  panel: null, // 'journal' | 'catalogue' | 'prototype' | null
+  panel: null, // 'journal' | 'catalogue' | 'prototype' | 'help' | null
   /** Receipt-style menus from Figma: 'start' (title), 'settings' (in-game), or null */
   menu: SHOW_START_MENU ? 'start' : null,
   menuPage: 'main', // 'main' | 'credits' | 'save'

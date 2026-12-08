@@ -298,3 +298,45 @@ p { margin: 0; line-height: 1.5; }
 }
 @media (hover: none) { .use-hint kbd { display: none; } .use-hint { padding-left: 12px; } }
 @keyframes use-hint-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* "?" help: a round tab on the right edge of the screen */
+.help-hud {
+  position: absolute; right: var(--s4); top: 50%; transform: translateY(-50%); z-index: 5;
+  width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--oat-milk);
+  background: var(--porcelain); color: var(--dark-cocoa, #51483F); box-shadow: var(--shadow-sm);
+  font: 600 22px/1 var(--font-display); display: grid; place-items: center; cursor: pointer;
+  transition: transform .15s ease, background .15s ease;
+}
+.help-hud:hover { background: var(--rose-milk); transform: translateY(-50%) scale(1.06); }
+
+/* help sheet */
+.help-lead { margin: 0; }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--dark-cocoa, #51483F); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-weight: 600; }
+.faq { background: var(--surface); border-radius: var(--r-md, 16px); padding: 0 var(--s4); box-shadow: var(--shadow-sm); }
+.faq summary { list-style: none; cursor: pointer; padding: 14px 28px 14px 0; position: relative; font-family: var(--font-display); font-weight: 500; font-size: 17px; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: '+'; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); font-size: 22px; color: var(--warm-cocoa); transition: transform .2s ease; }
+.faq[open] summary::after { transform: translateY(-50%) rotate(45deg); }
+.faq ul { margin: 0 0 14px; padding-left: 18px; display: grid; gap: 8px; font-size: 14px; line-height: 1.45; }
+.keys-group h4 { margin: 4px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-secondary); }
+.keys { margin: 0; display: grid; gap: 2px; background: var(--surface); border-radius: var(--r-md, 16px); padding: 6px var(--s4); box-shadow: var(--shadow-sm); }
+.keys-row { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.keys-row:last-child { border-bottom: 0; }
+.keys dt { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.keys dd { margin: 0; font-size: 14px; }
+.keys kbd, .faq kbd {
+  display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 7px;
+  background: var(--oat-milk); border: 1px solid var(--line); box-shadow: inset 0 -2px 0 rgba(0,0,0,.08);
+  font: 600 12px/1 var(--font-body, 'Figtree'), system-ui, sans-serif; color: var(--dark-cocoa, #51483F); white-space: nowrap;
+}
+.keys-or { font-size: 11px; color: var(--text-secondary); }
+
+/* settings receipt: how to play / what is mimo */
+.receipt-help { padding: 16px 10px 4px; display: grid; gap: 10px; }
+.receipt-help p { margin: 0; line-height: 1.45; }
+.htp { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.htp-head { display: flex; gap: 10px; font-size: 13px; }
+.htp-head span { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.htp p { font-size: 12.5px; color: var(--text-secondary); padding-left: 28px; margin-top: 3px; }
+.htp-more { color: var(--text-secondary); text-align: center; }
+.what-lead { font-weight: 600; font-size: 15px; }

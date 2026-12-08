@@ -44,7 +44,10 @@ npm run dev:all        # game on http://localhost:5173  +  AI proxy on :8787
    **25 cm grid** and pulls things **flush against a wall** when they’re close. Turn with the rotate button or
    **R** (45°), and **Q / E** (15°): any angle works. The tile under the ghost is the item’s real footprint
    (red = can’t go there, with the reason in the toolbar).
-8. Tap furniture to **Move / Rotate 45° / Put away**. **Chairs tuck into tables and desks**: bring one close and
+8. **Furniture, Sims-style**: **drag** a piece to move it (let go to put it down; a spot that doesn't work sends it
+   back). **Click** to select, **click again** (or **R**, or right-click) to turn it 45°. Selected: **M** picks it up,
+   **Delete** puts it away, **Enter / Esc** done. On touch screens, tap to select first, then drag.
+   The bar still has **Move / Rotate 45° / Put away**. **Chairs tuck into tables and desks**: bring one close and
    it snaps into a seat spot facing the table. Small decor sits anywhere on a table, shelf or desk top
    and rides along when you move the table. The Wavy Frame hangs on either wall.
 9. **Tidy up**: tap clutter to select it or tidy the whole room; confirm the point cost.
@@ -79,7 +82,10 @@ npm run dev:all        # game on http://localhost:5173  +  AI proxy on :8787
     pat the cat, water the plant. Bath bubbles, swaying plants and dust in the air move on their own.
     On/off states are remembered on this device. What each item does: `src/config/interactions.js`.
 
-**Settings** (gear, top right) opens the settings receipt: continue, credits, quit to the start menu, and volume.
+**Help**: the round **?** on the right edge (or the **?** key) opens an FAQ (how to play, moving, furniture,
+using things, eyes view, saving) and the full keyboard list. **J** opens the journal, **C** the catalogue.
+
+**Settings** (gear, top right) opens the settings receipt: continue, **how to play**, **what is Mimo**, credits, quit to the start menu, and volume.
 **Prototype panel** (bottom-right chip, or Settings → Prototype tools): add points, jump to max level, spawn clutter,
 reset the save. Testing tools only, not part of the game.
 

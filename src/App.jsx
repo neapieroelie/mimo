@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { HelpPanel } from './ui/Help.jsx';
 import { useProgress } from '@react-three/drei';
 import RoomScene from './scene/RoomScene.jsx';
 import HUD from './ui/HUD.jsx';
@@ -44,6 +45,7 @@ export default function App() {
       {panel === 'journal' && <Journal />}
       {panel === 'catalogue' && <Catalogue />}
       {panel === 'prototype' && <PrototypePanel />}
+      {panel === 'help' && <HelpPanel />}
       <Menus />
       <LevelUp />
       <Toasts />

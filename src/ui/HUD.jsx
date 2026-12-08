@@ -14,6 +14,7 @@ import { houseRect, sharedWall } from '../game/logic/rooms.js';
 import { headTo } from '../scene/travel.js';
 import { doorwaysFor } from '../game/logic/rooms.js';
 import { interact, useProps, isOn } from '../scene/interact.js';
+import { rotateItem, startMove, putAway } from './furnitureActions.js';
 import { interactionFor, actionLabel } from '../config/interactions.js';
 
 export default function HUD() {
@@ -32,6 +33,21 @@ export default function HUD() {
     useGame.getState().clearDoorwayNotice();
   }, [doorwayNotice, ui.menu]); // eslint-disable-line react-hooks/exhaustive-deps
   const busy = ui.placement || ui.selectedUid || ui.tidyOpen || ui.menu;
+
+  // menu shortcuts: J journal, C catalogue, ? help (press again to close)
+  useEffect(() => {
+    const PANELS = { j: 'journal', c: 'catalogue', '?': 'help' };
+    const onKey = (e) => {
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const panel = PANELS[e.key.toLowerCase()];
+      const u = useUI.getState();
+      if (!panel || u.menu || u.placement || u.view === 'eyes' || u.levelUps.length) return;
+      e.preventDefault();
+      if (u.panel === panel) u.closePanel(); else if (!u.panel || panel === 'help') u.openPanel(panel);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   if (ui.view === 'eyes') return <EyesOverlay />;
 
@@ -68,6 +84,9 @@ export default function HUD() {
         </div>
       </div>
 
+      {!ui.menu && (
+        <button className="help-hud" onClick={() => ui.openPanel('help')} aria-label="Help: how to play and keyboard shortcuts" title="Help (?)">?</button>
+      )}
       <HouseMap />
       <div className="room-state">
         <span className="room-dot" style={{ background: room.theme.accent }} aria-hidden />
@@ -98,7 +117,6 @@ export default function HUD() {
             <button className="jump-hud" onPointerDown={(e) => { e.preventDefault(); queueJump(); }} onKeyDown={(e) => { if (e.key === 'Enter') queueJump(); }} aria-label="Jump" title="Jump (Space)">
               <span className="disc"><ChevronsUp size={30} aria-hidden /></span><span>jump</span>
             </button>
-            <p className="move-hint">Tap the floor to walk<span className="kbd-only"> · WASD / arrows · Space to jump · E to use things · V for eyes view</span></p>
           </div>
         </>
       )}
@@ -300,6 +318,22 @@ function SelectionBar() {
   const uid = useUI((s) => s.selectedUid);
   const p = useGame((s) => s.placed.find((x) => x.uid === uid));
   const toggled = useProps((s) => s.toggled);
+  // shortcuts for the selected piece: R turn, M pick up, Delete put away, Enter / Esc done
+  useEffect(() => {
+    if (!uid) return undefined;
+    const onKey = (e) => {
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+      const ui = useUI.getState();
+      if (ui.placement || ui.menu || ui.panel || ui.selectedUid !== uid) return;
+      const k = e.key.toLowerCase();
+      if (k === 'r') { e.preventDefault(); rotateItem(uid, e.shiftKey ? -TURN_BIG : TURN_BIG); }
+      else if (k === 'm') { e.preventDefault(); startMove(uid); }
+      else if (k === 'delete' || k === 'backspace') { e.preventDefault(); putAway(uid); }
+      else if (k === 'enter' || k === 'escape') { e.preventDefault(); ui.select(null); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [uid]);
   if (!p) return null;
   const item = furnitureById[p.itemId];
   const def = interactionFor(p.itemId);
@@ -309,31 +343,18 @@ function SelectionBar() {
     // walking off to sit or bounce: put the bar away
     if (def.kind === 'bounce' || def.kind === 'sit') useUI.getState().select(null);
   };
-  const rotate = () => {
-    const s = useGame.getState();
-    const now = worldOf(p, s.placed);
-    const r = resolvePlacement(s.placed, p.itemId, { pos: now.pos, deg: now.deg + TURN_BIG, ignoreUid: p.uid, doorways: doorwaysFor(s.currentRoom) });
-    if (!r.valid) return useUI.getState().toast(r.reason ? `Can’t rotate: ${r.reason.toLowerCase()}` : 'No room to rotate here');
-    s.moveItem(p.uid, r.placement);
-  };
-  const move = () => {
-    const now = worldOf(p, useGame.getState().placed);
-    useUI.getState().startPlacement({ mode: 'move', uid: p.uid, itemId: p.itemId, pos: p.layer === 'wall' ? null : now.pos, deg: now.deg, userDeg: now.deg, wall: p.wall || null, along: p.along ?? null });
-  };
-  const store = () => {
-    useGame.getState().removeItem(p.uid);
-    useUI.getState().select(null);
-    useUI.getState().toast(`${item.name} put away — it’s still in your Catalogue`);
-  };
+  const rotate = () => rotateItem(p.uid);
+  const move = () => startMove(p.uid);
+  const store = () => putAway(p.uid);
   return (
     <div className="toolbar" role="toolbar" aria-label={`${item.name} options`}>
       <span className="title">{item.name}</span>
       {def && <button className="btn btn-sm btn-rose" onClick={use}><Hand size={16} /> {actionLabel(def, on)}</button>}
       {def?.channels && on && <button className="btn btn-sm" onClick={() => interact(p.uid, { action: 'channel' })}><Tv size={16} /> Next channel</button>}
       {def && <span className="toolbar-sep" />}
-      <button className="btn btn-sm" onClick={move}><Move size={16} /> Move</button>
-      {item.kind !== 'wall' && <button className="btn btn-sm" onClick={rotate}><RotateCw size={16} /> Rotate 45°</button>}
-      <button className="btn btn-sm" onClick={store}><PackageOpen size={16} /> Put away</button>
+      <button className="btn btn-sm" onClick={move} title="Move (M, or just drag it)"><Move size={16} /> Move</button>
+      {item.kind !== 'wall' && <button className="btn btn-sm" onClick={rotate} title="Rotate 45° (R, or click it again)"><RotateCw size={16} /> Rotate 45°</button>}
+      <button className="btn btn-sm" onClick={store} title="Put away (Delete)"><PackageOpen size={16} /> Put away</button>
       <span className="toolbar-sep" />
       <button className="btn btn-sm btn-primary" onClick={() => useUI.getState().select(null)}><Check size={16} /> Done</button>
     </div>

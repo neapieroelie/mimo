@@ -23,6 +23,7 @@ import ItemFx from './ItemFx.jsx';
 import Ambience from './Ambience.jsx';
 import { interact, nearestUsable, useProps, isOn } from './interact.js';
 import { interactionFor, actionLabel } from '../config/interactions.js';
+import { rotateItem, startMove, dropDragged, hushClicks, clicksHushed } from '../ui/furnitureActions.js';
 
 const CLICK_SLOP = 6; // px of drag before a click counts as a camera move
 const setCursor = (c) => { document.body.style.cursor = c; };
@@ -38,7 +39,7 @@ export default function RoomScene() {
       dpr={[1, 2]}
       camera={{ position: [8.2, 7.4, 8.2], fov: 30, near: 0.1, far: 80 }}
       gl={{ antialias: true, preserveDrawingBuffer: true }}
-      onPointerMissed={(e) => { if (e.type === 'click' && !placing) useUI.getState().select(null); }}
+      onPointerMissed={(e) => { if (e.type === 'click' && !placing && !clicksHushed()) useUI.getState().select(null); }}
     >
       <color attach="background" args={[ROOM.colors.background]} />
       <fog attach="fog" args={[ROOM.colors.background, 22, 40]} />
@@ -137,26 +138,64 @@ function PlacedItems() {
 function PlacedItem({ p, placed, selected, condition, castLight }) {
   const item = furnitureById[p.itemId];
   const [root, setRoot] = useState(null);
+  const controls = useThree((s) => s.controls);
   const t = placementTransform(p, placed);
   if (!t) return null;
   const usable = !!interactionFor(p.itemId);
   const wilting = item.variants?.wilting && (condition === 'messy' || condition === 'very_messy');
   const file = wilting ? item.variants.wilting : item.file;
   const onClick = (e) => {
-    if (useUI.getState().placement || e.delta > CLICK_SLOP) return;
+    if (useUI.getState().placement || e.delta > CLICK_SLOP || clicksHushed()) return;
     if (useUI.getState().view === 'eyes') {
       // eyes view: clicking something uses it
       if (usable) { e.stopPropagation(); interact(p.uid); }
       return;
     }
     e.stopPropagation();
+    // like the Sims: click to select, click again to turn it
+    if (useUI.getState().selectedUid === p.uid) rotateItem(p.uid);
+    else useUI.getState().select(p.uid);
+  };
+  // right-click turns it too
+  const onContextMenu = (e) => {
+    if (useUI.getState().placement || useUI.getState().view === 'eyes') return;
+    e.stopPropagation();
+    e.nativeEvent.preventDefault();
     useUI.getState().select(p.uid);
+    rotateItem(p.uid);
+  };
+  // drag to move: press on it and pull (on touch screens, select it first)
+  const onPointerDown = (e) => {
+    const ui = useUI.getState();
+    if (ui.placement || ui.view === 'eyes' || e.button !== 0) return;
+    if (e.pointerType !== 'mouse' && ui.selectedUid !== p.uid) return;
+    e.stopPropagation();
+    const start = [e.clientX, e.clientY];
+    if (controls) controls.enabled = false; // don't spin the camera while holding furniture
+    let dragging = false;
+    const move = (ev) => {
+      if (dragging || Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < 7) return;
+      dragging = true;
+      startMove(p.uid, { drag: true });
+      setCursor('grabbing');
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      if (controls) controls.enabled = true;
+      if (dragging) { hushClicks(); dropDragged(); setCursor('auto'); }
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   };
   return (
     <group position={t.position} rotation-y={t.rotY}>
       <group
         onClick={onClick}
-        onDoubleClick={(e) => { if (usable && !useUI.getState().placement) { e.stopPropagation(); interact(p.uid); } }}
+        onPointerDown={onPointerDown}
+        onContextMenu={onContextMenu}
         onPointerOver={(e) => { if (!useUI.getState().placement && (useUI.getState().view !== 'eyes' || usable)) { e.stopPropagation(); setCursor('pointer'); } }}
         onPointerOut={() => setCursor(useUI.getState().view === 'eyes' ? '' : 'auto')}
       >
@@ -245,7 +284,7 @@ function WalkFloor() {
   const blocked = useMemo(() => blockedSet(placed, ROOM, roomObstacles(currentRoom)), [placed, currentRoom]);
   if (placing) return null;
   const onClick = (e) => {
-    if (e.delta > CLICK_SLOP) return;
+    if (e.delta > CLICK_SLOP || clicksHushed()) return;
     e.stopPropagation();
     useUI.getState().select(null);
     const to = [e.point.x, e.point.z];
@@ -293,7 +332,7 @@ function PlacementLayer() {
   const where = () => { const p = useUI.getState().placement; return JSON.stringify([p.pos, p.deg, p.wall, p.along]); };
   const onDown = () => { last.current = where(); };
   const onClick = (e) => {
-    if (e.delta > CLICK_SLOP) return;
+    if (e.delta > CLICK_SLOP || clicksHushed()) return;
     // first tap moves the ghost (touch); a click on the same spot places it
     if (last.current === where()) window.dispatchEvent(new CustomEvent('mimo:confirm-placement'));
   };
