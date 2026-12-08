@@ -8,6 +8,7 @@ import { pickClutter, findClutterSpot, relocateCovered, hashString } from './log
 import { resolvePlacement, dependents, fromCell } from './logic/placement.js'; // eslint-disable-line no-unused-vars
 import { turn, unturn } from './logic/shapes.js';
 import { todayLocal } from './logic/receipts.js';
+import { NOTES_KEPT } from '../config/journal.js';
 import { furnitureById } from '../config/assets.js';
 import { actorPositions } from './logic/actors.js';
 import { CLUTTER } from '../config/progression.js';
@@ -118,6 +119,12 @@ const initialState = () => ({
   purchases: [],
   /** Free-writing journal pages: { id, createdAt, updatedAt, date, text, mood, prompt }. */
   journalPages: [],
+  /**
+   * What matters to the player (sent with every assessment, so Mimo judges by THEIR values):
+   * matters / workingOn = chosen chips, *Text = their own words, enough = their idea of enough,
+   * notes = corrections Mimo remembers: { id, date, item, category, said }.
+   */
+  profile: { matters: [], mattersText: '', workingOn: [], workingText: '', enough: '', notes: [] },
   fingerprints: [],
   imageHashes: [],
 });
@@ -268,6 +275,21 @@ export const useGame = create(
         const page = { id: uid('page'), createdAt: now, updatedAt: now, date: todayLocal(), text: clean, mood, prompt };
         set({ journalPages: [page, ...pages] });
         return page.id;
+      },
+      setProfile(patch) {
+        set({ profile: { ...initialState().profile, ...get().profile, ...patch } });
+      },
+      /** Remember a correction ("for me, cards for my collection are planned"). */
+      rememberNote({ item, category, said }) {
+        const text = (said || '').trim().slice(0, 240);
+        if (!text) return;
+        const p = { ...initialState().profile, ...get().profile };
+        const note = { id: uid('note'), date: todayLocal(), item: (item || '').slice(0, 60), category: category || 'other', said: text };
+        set({ profile: { ...p, notes: [note, ...p.notes].slice(0, NOTES_KEPT) } });
+      },
+      forgetNote(id) {
+        const p = { ...initialState().profile, ...get().profile };
+        set({ profile: { ...p, notes: p.notes.filter((n) => n.id !== id) } });
       },
       deletePage(id) {
         set({ journalPages: (get().journalPages || []).filter((p) => p.id !== id) });

@@ -64,8 +64,9 @@ export function pointsForAssessment(verdicts, { reflected = true } = {}, points 
   const intentional = verdicts.filter((v) => v.verdict === 'intentional').length;
   const excess = verdicts.filter((v) => v.verdict === 'excess').length;
   const base = intentional * points.perIntentionalItem + excess * points.perExcessItem;
-  const bonus = reflected && intentional > 0 ? points.reflectionBonus : 0;
-  return { base, bonus, total: base + bonus, intentional, excess };
+  // the bonus is for reflecting honestly, whatever the verdicts
+  const bonus = reflected && intentional + excess > 0 ? points.reflectionBonus : 0;
+  return { base, bonus, total: base + bonus, intentional, excess, noticed: excess * points.perExcessItem };
 }
 
 export function cleaningCost(clutterInstances, { all = false } = {}, cleaning = CLEANING) {

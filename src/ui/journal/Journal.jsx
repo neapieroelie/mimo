@@ -4,13 +4,13 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   Camera, PenLine, Plus, Trash2, Mic, MicOff, Sparkles, Leaf, Package, ImageUp,
   AlertCircle, RefreshCw, CheckCircle2, HelpCircle, ShieldCheck, MessageCircle,
-  BookOpen, Receipt, NotebookPen, Library, ChevronRight, Pencil, Check,
+  BookOpen, Receipt, NotebookPen, Library, ChevronRight, Pencil, Check, Heart, X,
 } from 'lucide-react';
-import { PROMPTS, MOODS, promptOfTheDay } from '../../config/journal.js';
+import { PROMPTS, MOODS, promptOfTheDay, MATTERS, WORKING_ON } from '../../config/journal.js';
 import { useGame } from '../../game/store.js';
 import { useUI } from '../uiStore.js';
 import { PURCHASE_CATEGORIES } from '../../config/progression.js';
-import { readReceipt, assessPurchase, historyForAI } from '../../ai/client.js';
+import { readReceipt, assessPurchase, historyForAI, profileForAI } from '../../ai/client.js';
 import { normalizeReceipt, normalizeItem, receiptFingerprint, hashBytes, itemsTotal, formatMoney, todayLocal, moneyText, parseMoney } from '../../game/logic/receipts.js';
 import { pointsForAssessment } from '../../game/logic/progression.js';
 import { useVoice, micExplained, setMicExplained } from './useVoice.js';
@@ -23,6 +23,7 @@ const SECTIONS = [
   { id: 'write', color: 'soft-sage', label: 'Write a page' },
   { id: 'pages', color: 'honey-butter', label: 'My pages' },
   { id: 'history', color: 'lilac-haze', label: 'Past receipts' },
+  { id: 'me', color: 'morning-mist', label: 'About me' },
 ];
 // Logging a receipt has four steps, shown as a little bar at the top of the page.
 const FLOW = [
@@ -35,7 +36,7 @@ const STEP_OF = {
   home: 'add', camera: 'add', processing: 'add', 'scan-failed': 'add', duplicate: 'add',
   review: 'review', reflect: 'reflect', assessing: 'feedback', assessment: 'feedback', result: 'feedback',
 };
-const SECTION_OF = (view) => (STEP_OF[view] ? 'receipt' : { contents: 'contents', write: 'write', pages: 'pages', history: 'history', entry: 'history' }[view] || 'contents');
+const SECTION_OF = (view) => (STEP_OF[view] ? 'receipt' : { contents: 'contents', write: 'write', pages: 'pages', history: 'history', entry: 'history', me: 'me' }[view] || 'contents');
 const VERDICT = {
   intentional: { label: 'Intentional', icon: CheckCircle2 },
   excess: { label: 'Excess spending', icon: Package },
@@ -67,7 +68,7 @@ export default function Journal() {
   const go = (id) => {
     if (busy) return;
     const leaving = STEP_OF[j.view] ? { flowView: j.view } : {};
-    const view = id === 'receipt' ? (j.result ? 'home' : j.flowView || 'home') : { contents: 'contents', write: 'write', pages: 'pages', history: 'history' }[id];
+    const view = id === 'receipt' ? (j.result ? 'home' : j.flowView || 'home') : { contents: 'contents', write: 'write', pages: 'pages', history: 'history', me: 'me' }[id];
     set({ ...leaving, view });
   };
 
@@ -139,6 +140,7 @@ const VIEWS = {
   contents: asView(ContentsView),
   write: asView(WriteView),
   pages: asView(PagesView),
+  me: asView(AboutMeView),
   home: asView(HomeView),
   camera: asView(CameraView),
   processing: asView(ProcessingView),
@@ -554,6 +556,7 @@ async function runAssessment({ onlyIds = null, forceDemo = false } = {}) {
         items: items.map(({ id, name, quantity, price, category, reflection, clarification }) => ({ id, name, quantity, price, category, reflection, clarification })),
       },
       history: historyForAI(useGame.getState().purchases),
+      profile: profileForAI(useGame.getState().profile),
     }, { forceDemo });
     const byId = Object.fromEntries((res.items || []).map((a) => [a.id, a]));
     const prev = j.assessment?.items || [];
@@ -615,6 +618,13 @@ function AssessmentView() {
   const clarify = (id) => {
     const text = (drafts[id] || '').trim();
     if (!text) return;
+    // disagreeing with Mimo: remember it, so next time it knows this about you
+    const v = verdicts.find((x) => x.id === id);
+    const item = j.receipt.items.find((i) => i.id === id);
+    if (v && v.verdict !== 'unclear') {
+      useGame.getState().rememberNote({ item: item?.name, category: item?.category, said: text });
+      useUI.getState().toast('Mimo will remember that (Journal → About me)');
+    }
     set({ receipt: { ...j.receipt, items: j.receipt.items.map((i) => (i.id === id ? { ...i, clarification: [i.clarification, text].filter(Boolean).join(' ') } : i)) } });
     setDrafts((d) => ({ ...d, [id]: '' }));
     setOpen((o) => ({ ...o, [id]: false }));
@@ -643,7 +653,7 @@ function AssessmentView() {
         {a.overallMessage && <p className="display" style={{ fontSize: 20, margin: '14px 0' }}>{a.overallMessage}</p>}
         <div className="stack" style={{ gap: 8, background: 'var(--oat-milk)', borderRadius: 16, padding: 16 }}>
           <strong>When you apply this:</strong>
-          <span className="row" style={{ gap: 6 }}><Leaf size={16} /> {pts.total > 0 ? `+${pts.total} points (${pts.intentional} intentional${pts.bonus ? `, +${pts.bonus} reflection bonus` : ''})` : 'No points this time'}</span>
+          <span className="row" style={{ gap: 6 }}><Leaf size={16} /> {pts.total > 0 ? `+${pts.total} points (${[pts.intentional && `${pts.intentional} intentional`, pts.noticed && `+${pts.noticed} for being honest`, pts.bonus && `+${pts.bonus} for reflecting`].filter(Boolean).join(', ')})` : 'No points this time'}</span>
           <span className="row" style={{ gap: 6 }}><Package size={16} /> {pts.excess > 0 ? `Some clutter will appear in your room (${pts.excess} excess item${pts.excess === 1 ? '' : 's'})` : 'No new clutter'}</span>
           {unclear > 0 && <span className="xs muted">{unclear} item{unclear === 1 ? ' still needs' : 's still need'} context and won’t affect your room unless you answer.</span>}
         </div>
@@ -818,11 +828,14 @@ function ContentsView() {
   const today = new Date();
   const prompt = promptOfTheDay(today);
   const inProgress = j.receipt && !j.result;
+  const profile = useGame((s) => s.profile);
+  const hasProfile = !!(profile?.matters?.length || profile?.mattersText || profile?.workingOn?.length || profile?.workingText || profile?.enough);
   const items = [
     { id: 'receipt', icon: Receipt, color: 'rose-milk', title: inProgress ? 'Finish your receipt' : 'Log a receipt', text: 'Scan, upload or type something you bought, then think about why.', go: () => set({ view: inProgress ? (j.flowView || 'review') : 'home' }) },
     { id: 'write', icon: NotebookPen, color: 'soft-sage', title: 'Write a page', text: 'Free writing: how today felt, what you want, what you skipped.', go: () => set({ view: 'write', pageId: null, draft: '', mood: null, prompt: null }) },
     { id: 'pages', icon: BookOpen, color: 'honey-butter', title: 'My pages', text: pages.length ? `${pages.length} page${pages.length === 1 ? '' : 's'} so far.` : 'Everything you write lives here.', go: () => set({ view: 'pages' }) },
     { id: 'history', icon: Library, color: 'lilac-haze', title: 'Past receipts', text: purchases.length ? `${purchases.length} receipt${purchases.length === 1 ? '' : 's'} and what you thought about them.` : 'Your logged receipts and reflections.', go: () => set({ view: 'history' }) },
+    { id: 'me', icon: Heart, color: 'morning-mist', title: 'About me', text: hasProfile ? 'What matters to you, so Mimo judges by your values.' : 'Tell Mimo what matters to you. Everyone’s “need” is different.', go: () => set({ view: 'me' }) },
   ];
   return {
     left: (
@@ -979,5 +992,66 @@ function PagesView() {
         </>
       )
     ) : null,
+  };
+}
+
+/* ── About me: what matters to you ────────────────────── */
+function ChipPicker({ options, chosen, onChange, label }) {
+  const toggle = (o) => onChange(chosen.includes(o) ? chosen.filter((x) => x !== o) : [...chosen, o]);
+  return (
+    <div className="chip-pick" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={o} type="button" className={`pick ${chosen.includes(o) ? 'on' : ''}`} aria-pressed={chosen.includes(o)} onClick={() => toggle(o)}>
+          {chosen.includes(o) && <Check size={13} aria-hidden />}{o}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function AboutMeView() {
+  const profile = useGame((s) => s.profile) || {};
+  const setProfile = useGame((s) => s.setProfile);
+  const notes = profile.notes || [];
+  const p = { matters: [], mattersText: '', workingOn: [], workingText: '', enough: '', ...profile };
+  return {
+    left: (
+      <>
+        <PageTitle kicker="so Mimo gets you">About me</PageTitle>
+        <p className="small muted">There’s no single line between a want and a need. A sale top can be a real need for one person and an impulse for another; 100 Pokémon cards can matter as much as 10 do to someone else. Tell Mimo what matters to <em>you</em>, and it’ll judge each purchase by that. You can change this any time.</p>
+        <h4 className="journal-h4">What matters to me</h4>
+        <ChipPicker label="What matters to me" options={MATTERS} chosen={p.matters} onChange={(matters) => setProfile({ matters })} />
+        <textarea className="textarea" rows={2} style={{ marginTop: 8 }} value={p.mattersText} maxLength={200}
+          placeholder="In your own words, e.g. “My Pokémon collection is my happy place.”"
+          onChange={(e) => setProfile({ mattersText: e.target.value })} aria-label="What matters to me, in my own words" />
+        <h4 className="journal-h4">My idea of “enough”</h4>
+        <textarea className="textarea" rows={2} value={p.enough} maxLength={300}
+          placeholder="e.g. “10 tops I love is enough for me.” or “I’m going for the full set.”"
+          onChange={(e) => setProfile({ enough: e.target.value })} aria-label="My idea of enough" />
+      </>
+    ),
+    right: (
+      <div className="stack">
+        <h4 className="journal-h4" style={{ marginTop: 0 }}>What I’m working on</h4>
+        <ChipPicker label="What I’m working on" options={WORKING_ON} chosen={p.workingOn} onChange={(workingOn) => setProfile({ workingOn })} />
+        <textarea className="textarea" rows={2} value={p.workingText} maxLength={200}
+          placeholder="Anything else, e.g. “Revamping my closet for school, max 6 pieces.”"
+          onChange={(e) => setProfile({ workingText: e.target.value })} aria-label="What I'm working on, in my own words" />
+        <h4 className="journal-h4">Things Mimo remembers</h4>
+        {notes.length === 0
+          ? <p className="xs muted">When you tell Mimo “not quite right” about a purchase, it remembers what you said here, so it gets you better next time.</p>
+          : (
+            <ul className="notes-list">
+              {notes.map((n) => (
+                <li key={n.id}>
+                  <span className="grow"><strong>{n.item || 'A purchase'}</strong><span className="small"> “{n.said}”</span><span className="xs muted" style={{ display: 'block' }}>{n.date}</span></span>
+                  <button className="icon-btn ghost" onClick={() => useGame.getState().forgetNote(n.id)} aria-label={`Forget the note about ${n.item || 'this purchase'}`} title="Forget this"><X size={16} /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+        <p className="xs muted row" style={{ gap: 6 }}><ShieldCheck size={14} style={{ flex: 'none' }} /> This is sent with your receipts to the AI so it can judge fairly. It’s saved automatically.</p>
+      </div>
+    ),
   };
 }

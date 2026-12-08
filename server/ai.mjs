@@ -101,10 +101,24 @@ export async function readReceipt(body, authHeader) {
   }
 }
 
+/** Keep the player's profile small and plain text (it comes from the browser). */
+function cleanProfile(p) {
+  if (!p || typeof p !== 'object') return null;
+  const str = (v, n) => String(v ?? '').slice(0, n);
+  const list = (v, n, len) => (Array.isArray(v) ? v.slice(0, n).map((x) => str(x, len)) : []);
+  return {
+    values: list(p.values, 16, 200),
+    workingOn: list(p.workingOn, 12, 200),
+    enough: str(p.enough, 300),
+    notes: (Array.isArray(p.notes) ? p.notes.slice(0, 25) : []).map((n) => ({ date: str(n?.date, 10), item: str(n?.item, 60), category: str(n?.category, 20), said: str(n?.said, 240) })),
+  };
+}
+
 /** POST /api/ai/assess → { status, json } */
 export async function assess(body, authHeader) {
   if (!liveAllowed()) return notLive;
   const { purchase, history } = body || {};
+  const profile = cleanProfile(body?.profile);
   if (!purchase?.items?.length) return { status: 400, json: { error: 'No items to assess.' } };
   const blocked = await useQuota(authHeader);
   if (blocked) return { status: blocked.status, json: { error: blocked.error, limited: blocked.status === 429 } };
@@ -113,7 +127,7 @@ export async function assess(body, authHeader) {
       system: ASSESS_SYSTEM,
       tool: ASSESS_TOOL,
       maxTokens: 3000,
-      content: [{ type: 'text', text: JSON.stringify({ today: new Date().toISOString().slice(0, 10), purchase, history: (history || []).slice(0, 60) }) }],
+      content: [{ type: 'text', text: JSON.stringify({ today: new Date().toISOString().slice(0, 10), purchase, profile, history: (history || []).slice(0, 60) }) }],
     });
     return { status: 200, json };
   } catch (e) {

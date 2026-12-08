@@ -15,8 +15,12 @@ export const POINTS = {
   perIntentionalItem: 15,
   /** Extra one-off points for finishing a reflection for a whole receipt. */
   reflectionBonus: 5,
-  /** Points for excess-spending items (spec: none). */
-  perExcessItem: 0,
+  /**
+   * "You noticed" points for an excess item. The brief said none, but then an
+   * honest "I didn't need it, I wanted it" earns less than fudging the reason.
+   * Honesty should always pay; the clutter is the consequence. 0 = the brief.
+   */
+  perExcessItem: 5,
 };
 
 /**

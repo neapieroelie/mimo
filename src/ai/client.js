@@ -73,3 +73,17 @@ export function historyForAI(purchases, limit = 60) {
   }
   return out;
 }
+
+/**
+ * What matters to this player, for the AI (and the demo rules): their values,
+ * what they're working on, their idea of "enough", and corrections they've made.
+ */
+export function profileForAI(profile = {}) {
+  const join = (chips = [], text = '') => [...chips, ...(text ? [text] : [])].map((x) => String(x).slice(0, 200));
+  return {
+    values: join(profile.matters, profile.mattersText),
+    workingOn: join(profile.workingOn, profile.workingText),
+    enough: (profile.enough || '').slice(0, 300),
+    notes: (profile.notes || []).slice(0, 25).map(({ date, item, category, said }) => ({ date, item, category, said })),
+  };
+}

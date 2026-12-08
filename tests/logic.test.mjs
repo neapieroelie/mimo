@@ -28,7 +28,11 @@ test('points: intentional earns, excess does not', () => {
   assert.equal(p.intentional, 1);
   assert.equal(p.excess, 1);
   assert.ok(p.total > 0);
-  assert.equal(pointsForAssessment([{ verdict: 'excess' }]).total, 0);
+  // honesty pays: an admitted want still earns "you noticed" points, but less than a considered buy
+  const honest = pointsForAssessment([{ verdict: 'excess' }]);
+  const considered = pointsForAssessment([{ verdict: 'intentional' }]);
+  assert.ok(honest.total > 0 && honest.total < considered.total);
+  assert.equal(pointsForAssessment([{ verdict: 'unclear' }]).total, 0);
 });
 
 test('placement: bounds, overlap, rugs, surfaces, walls (real shapes)', () => {
@@ -136,4 +140,24 @@ test('prices show two decimals and read whatever you type', () => {
 test('every receipt is in Canadian dollars', () => {
   assert.equal(normReceipt({ currency: 'USD', items: [{ name: 'Tea', price: 4 }] }).currency, 'CAD');
   assert.equal(normReceipt({}).currency, 'CAD');
+});
+
+// ── judged by THEIR values ──
+test('demo rules: the same reason reads differently depending on what matters to you', async () => {
+  const card = { id: 'c', name: 'Pokémon card pack', category: 'hobbies', reflection: 'I want to finish my set' };
+  const plain = await demoAssess({ purchase: { items: [{ ...card, reflection: 'I wanted it' }] }, history: [] });
+  const collector = await demoAssess({ purchase: { items: [card] }, history: [], profile: { values: ['Collecting things I love'], workingOn: [], notes: [] } });
+  assert.equal(collector.items[0].verdict, 'intentional');
+  assert.notEqual(plain.items[0].verdict, 'intentional');
+});
+test('demo rules: a remembered correction is taken into account', async () => {
+  const item = { id: 't', name: 'Linen top', category: 'clothing', reflection: 'it was on sale' };
+  const before = await demoAssess({ purchase: { items: [item] }, history: [] });
+  const after = await demoAssess({ purchase: { items: [item] }, history: [], profile: { values: [], workingOn: [], notes: [{ item: 'Linen top', category: 'clothing', said: 'I needed it for work, my old ones were worn out and ripped' }] } });
+  assert.equal(before.items[0].verdict, 'excess');
+  assert.equal(after.items[0].verdict, 'intentional');
+});
+test('demo rules: values in your own words count too', async () => {
+  const r = await demoAssess({ purchase: { items: [{ id: 'p', name: 'Pokémon tin', category: 'hobbies', reflection: 'for my binder' }] }, history: [], profile: { values: ['My Pokémon collection is my happy place'], workingOn: [], notes: [] } });
+  assert.equal(r.items[0].verdict, 'intentional');
 });

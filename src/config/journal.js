@@ -23,3 +23,20 @@ export const MOODS = [
   { id: 'stressed', label: 'Stressed', color: 'rose-milk' },
   { id: 'low', label: 'Low', color: 'lilac-haze' },
 ];
+
+/**
+ * "About me": what matters to the player and what they're working on.
+ * Mimo judges each purchase against THIS, not against a generic idea of need.
+ */
+export const MATTERS = [
+  'Collecting things I love', 'Fashion & feeling good in my clothes', 'Cooking & good food', 'Gaming',
+  'Books & learning', 'Art & making things', 'Plants & my home', 'Fitness & sport',
+  'Gifts for people I love', 'Music', 'Skincare & self-care', 'Tech & gadgets',
+];
+export const WORKING_ON = [
+  'Buying less just because it’s on sale', 'Fewer impulse buys', 'Less takeaway and eating out',
+  'Not shopping when I’m stressed or bored', 'A wardrobe I actually wear', 'Saving up for something big',
+  'Fewer, better things', 'Less late-night online shopping',
+];
+/** How many corrections Mimo remembers (the newest are kept). */
+export const NOTES_KEPT = 25;

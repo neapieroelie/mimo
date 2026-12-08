@@ -130,6 +130,14 @@ return card or account numbers, and the client also masks any long digit runs. O
 items, prices, categories, reflections and verdicts are saved, on the player’s device (localStorage).
 A per-IP rate limit (30 requests/min) protects a shared link.
 
+### How Mimo judges a purchase
+There's no single line between a want and a need, so Mimo doesn't try to draw one. It judges whether a purchase fits
+what **this player** says matters (Journal → **About me**: values, what they're working on, their idea of "enough")
+and whether they chose it or something pulled them into it (the sale, impulse, mood, hype). When it isn't sure it asks.
+"Not quite right? Explain more" teaches it: those notes are remembered and sent next time. Honest "I wanted it"
+answers still earn a few points. To check the AI stays fair after changing its instructions (`server/prompts.mjs`),
+run the want-vs-need test set: `node --env-file=.env tools/run-evals.mjs`.
+
 ## 4. Project structure
 
 ```

@@ -329,3 +329,9 @@
 .lined.read { white-space: pre-wrap; overflow-wrap: anywhere; }
 .mood-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; margin-right: 10px; box-shadow: inset 0 0 0 1px rgba(117,105,92,.25); }
 .page-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--porcelain); border-radius: 999px; padding: 7px 12px; font: 500 13px/1.2 var(--font-body); color: var(--text-primary); cursor: pointer; text-align: left; }
+.pick:hover { background: var(--oat-milk); }
+.pick.on { background: var(--morning-mist); border-color: transparent; font-weight: 600; }
+.notes-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.notes-list li { display: flex; gap: 8px; align-items: flex-start; background: var(--oat-milk); border-radius: 14px; padding: 10px 6px 10px 12px; }
