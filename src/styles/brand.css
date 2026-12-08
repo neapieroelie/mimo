@@ -523,3 +523,9 @@
 .todo-label i { font-style: normal; font-size: 11.5px; color: var(--text-secondary); }
 .todo-break { padding: 6px 8px 2px; font-size: 12px; color: var(--text-secondary); }
 @media (max-width: 900px) { .todo { top: auto; bottom: 120px; width: 190px; } }
+.todo-time { margin-left: auto; flex: none; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text-secondary); padding: 2px 6px; border-radius: 99px; }
+.todo-row.soon .todo-time { background: var(--honey-butter); color: var(--excess-text); font-weight: 700; animation: soon-pulse 1.2s ease-in-out infinite; }
+.todo-row.forgot { background: #F7E9E7; }
+.todo-row.forgot .todo-box { border-color: #E3B9B3; background: #FBF1EF; }
+.todo-row.forgot .todo-time { background: #E9C4BE; color: #7a3d35; font-weight: 700; }
+@keyframes soon-pulse { 50% { opacity: .55; } }
