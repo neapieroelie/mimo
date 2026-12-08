@@ -11,6 +11,7 @@ import { LevelUp, Toasts, PrototypePanel, RoomFade } from './ui/Overlays.jsx';
 import Menus from './ui/Menus.jsx';
 import { MoveInIntro, MoveInChip, SortCard, MoveInSummary } from './ui/MoveIn.jsx';
 import { TemptationDirector, Temptation, JarHud } from './ui/Temptations.jsx';
+import { ToDo } from './ui/ToDo.jsx';
 import { useUI } from './ui/uiStore.js';
 import { useGame } from './game/store.js';
 import { Logo } from './ui/brand/Brand.jsx';
@@ -54,6 +55,7 @@ export default function App() {
       {!panel && <NowPlaying />}
       <SpotifyDock />
       {!panel && <JarHud />}
+      <ToDo />
       <MoveInChip />
       <SortCard />
       <Temptation />

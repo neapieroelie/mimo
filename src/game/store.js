@@ -18,6 +18,7 @@ import { isRoomUnlocked, doorwaysFor, geomFor, activateRoom, fitToRoom } from '.
 import { whereIs, copiesLeft, withinOwnership } from './logic/ownership.js';
 import { MOVE_IN_STUFF, MOVE_IN_BONUS, TEMPT_POINTS, WISHLIST_WAIT_SEC } from '../config/loop.js';
 import { sortOutcome, moveInLeft, offerById } from './logic/loop.js';
+import { CHORE_RULES } from '../config/chores.js';
 
 /** What clutter must avoid in a room: where the character and pet stand, and the doorways. */
 const keepClear = (placed, roomId) => ({ points: actorPositions(placed, geomFor(roomId)).points, rects: doorwaysFor(roomId).rects });
@@ -158,6 +159,8 @@ const initialState = () => {
   temptLog: [],
   /** Parcels that arrived when there was no floor space left (delivered as space frees up). */
   doorstep: [],
+  /** To-dos: the current list ({ id, room, done }), how many lists so far, chores done in total. */
+  chores: { list: [], round: 0, total: 0 },
   };
 };
 
@@ -419,6 +422,20 @@ export const useGame = create(
         }
         const points = buy ? TEMPT_POINTS.buyAfterWait : TEMPT_POINTS.letGo;
         return { points, levels: get().addPoints(points), delivered };
+      },
+
+      /** A new to-do list. */
+      setChores(list) { set((s) => ({ chores: { ...s.chores, list, round: (s.chores?.round || 0) + 1 } })); },
+      /** Tick off a to-do. Returns { points, levels, allDone } or null. */
+      completeChore(id) {
+        const s = get();
+        const c = s.chores || { list: [] };
+        if (!c.list.some((t) => t.id === id && !t.done)) return null;
+        const list = c.list.map((t) => (t.id === id ? { ...t, done: true } : t));
+        const allDone = list.every((t) => t.done);
+        const points = CHORE_RULES.points + (allDone ? CHORE_RULES.allDoneBonus : 0);
+        set({ chores: { ...c, list, total: (c.total || 0) + 1 } });
+        return { points, levels: get().addPoints(points), allDone };
       },
 
       // ── Cleaning ───────────────────────────────────────

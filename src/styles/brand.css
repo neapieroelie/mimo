@@ -507,3 +507,19 @@
 @keyframes buzz-side { from { transform: translateX(120%); } to { transform: none; } }
 @keyframes shake-side { 0%,100% { transform: none; } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @media (max-width: 700px) { .buzz { top: 12px; right: 12px; } }
+
+/* ── To-do ── */
+.todo { position: absolute; left: var(--s4); top: 292px; z-index: 5; width: 212px; background: rgba(255,253,248,.95); border-radius: 14px; box-shadow: var(--shadow-sm); overflow: hidden; }
+.todo-head { width: 100%; display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 0; background: none; font: inherit; color: var(--dark-cocoa); cursor: pointer; }
+.todo-head > span:first-child { font-family: var(--font-display); font-size: 17px; flex: 1; text-align: left; }
+.todo-count { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--oat-milk); color: var(--text-secondary); }
+.todo ul { list-style: none; margin: 0; padding: 0 6px 8px; display: grid; gap: 2px; }
+.todo-row { width: 100%; display: flex; align-items: center; gap: 9px; padding: 7px 6px; border: 0; border-radius: 10px; background: none; font: inherit; font-size: 13.5px; color: var(--dark-cocoa); text-align: left; cursor: pointer; }
+.todo-row:hover:not(:disabled) { background: var(--oat-milk); }
+.todo-box { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; border: 2px solid var(--oat-deep); background: var(--porcelain); font-size: 14px; }
+.todo-row.done { cursor: default; color: var(--text-secondary); }
+.todo-row.done .todo-label { text-decoration: line-through; text-decoration-color: var(--rose-milk); text-decoration-thickness: 2px; }
+.todo-row.done .todo-box { background: var(--soft-sage); border-color: var(--soft-sage); color: #fff; animation: pop-in .3s cubic-bezier(.2,.9,.3,1.6); }
+.todo-label i { font-style: normal; font-size: 11.5px; color: var(--text-secondary); }
+.todo-break { padding: 6px 8px 2px; font-size: 12px; color: var(--text-secondary); }
+@media (max-width: 900px) { .todo { top: auto; bottom: 120px; width: 190px; } }

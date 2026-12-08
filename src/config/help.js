@@ -74,6 +74,14 @@ export const FAQ = [
     ],
   },
   {
+    q: 'What’s the to-do list?',
+    a: [
+      'Three little chores at a time, done with things you already have: feed the capybara, make the bed, water the plant, wash the dishes…',
+      'Click one and your character goes and does it, or do it yourself: click the capybara to feed it, or select the bed and press **Make the bed**. Chores in another room show its name; clicking one walks you there.',
+      'Finish all three for a bonus. A new list comes after a short break.',
+    ],
+  },
+  {
     q: 'What are the things with a ? above them?',
     a: [
       'Things you own but don’t really use. Click one to decide: **keep**, **donate**, **sell** (money goes in your savings jar), **fix** or **recycle**. There’s no wrong answer.',

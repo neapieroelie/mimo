@@ -5,6 +5,7 @@ import { Logo, ICONS } from './brand/Brand.jsx';
 import { useGame } from '../game/store.js';
 import { useUI } from './uiStore.js';
 import { useMusic } from '../audio/music.js';
+import { verbChoreFor, choreById } from '../game/logic/chores.js';
 import { levelInfo, cleaningCost } from '../game/logic/progression.js';
 import { conditionFor } from '../game/logic/clutter.js';
 import { resolvePlacement, worldOf, TURN_STEP, TURN_BIG } from '../game/logic/placement.js';
@@ -14,7 +15,7 @@ import { roomById, ROOMS, HOUSE } from '../config/rooms.js';
 import { houseRect, sharedWall } from '../game/logic/rooms.js';
 import { headTo } from '../scene/travel.js';
 import { doorwaysFor } from '../game/logic/rooms.js';
-import { interact, useProps, isOn } from '../scene/interact.js';
+import { interact, useProps, isOn, doChoreAt } from '../scene/interact.js';
 import { rotateItem, startMove, putAway } from './furnitureActions.js';
 import { interactionFor, actionLabel } from '../config/interactions.js';
 
@@ -343,6 +344,7 @@ function SelectionBar() {
   const p = useGame((s) => s.placed.find((x) => x.uid === uid));
   const toggled = useProps((s) => s.toggled);
   useMusic((s) => s.playing); // the record player's button follows the music
+  const chores = useGame((s) => s.chores?.list || []);
   // shortcuts for the selected piece: R turn, M pick up, Delete put away, Enter / Esc done
   useEffect(() => {
     if (!uid) return undefined;
@@ -362,6 +364,7 @@ function SelectionBar() {
   if (!p) return null;
   const item = furnitureById[p.itemId];
   const def = interactionFor(p.itemId);
+  const verb = verbChoreFor(chores, p.itemId); // a to-do done here (Make the bed…)
   const on = def && isOn(p.uid, p.itemId, toggled);
   const use = () => {
     interact(p.uid);
@@ -377,6 +380,7 @@ function SelectionBar() {
       {def && <button className="btn btn-sm btn-rose" onClick={use}><Hand size={16} /> {actionLabel(def, on)}</button>}
       {def?.channels && on && <button className="btn btn-sm" onClick={() => interact(p.uid, { action: 'channel' })}><Tv size={16} /> Next channel</button>}
       {def?.fx === 'music' && <button className="btn btn-sm" onClick={() => useUI.getState().openPanel('music')}><Disc3 size={16} /> Choose music</button>}
+      {verb && <button className="btn btn-sm btn-primary" onClick={() => doChoreAt(p.uid, verb.id)}>{choreById[verb.id].emoji} {choreById[verb.id].verb}</button>}
       {def && <span className="toolbar-sep" />}
       <button className="btn btn-sm" onClick={move} title="Move (M, or just drag it)"><Move size={16} /> Move</button>
       {item.kind !== 'wall' && <button className="btn btn-sm" onClick={rotate} title="Rotate 45° (R, or click it again)"><RotateCw size={16} /> Rotate 45°</button>}

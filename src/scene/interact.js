@@ -14,6 +14,8 @@ import { distanceTo, itemShape } from '../game/logic/shapes.js';
 import { placedObb } from '../game/logic/placement.js';
 import { placementTransform } from './transforms.js';
 import { actor, walkTo } from './actorState.js';
+import { usedItem, finishChore } from '../game/choreEvents.js';
+import { choreById } from '../game/logic/chores.js';
 
 /** On/off states and TV channels (kept on this device), plus the latest one-off moments. */
 export const useProps = create(
@@ -22,9 +24,11 @@ export const useProps = create(
       toggled: {}, // uid → on?
       channel: {}, // uid → channel number
       pulses: {}, // uid → performance.now() of the last splash / flush / …
+      sparkles: {}, // uid → performance.now() of the last chore done there (a little shine)
       setOn: (uid, on) => set({ toggled: { ...get().toggled, [uid]: on } }),
       nextChannel: (uid) => set({ channel: { ...get().channel, [uid]: ((get().channel[uid] || 0) + 1) % CHANNELS } }),
       pulse: (uid) => set({ pulses: { ...get().pulses, [uid]: performance.now() } }),
+      sparkle: (uid) => set({ sparkles: { ...get().sparkles, [uid]: performance.now() } }),
     }),
     { name: 'mimo-props-v1', storage: createJSONStorage(() => localStorage), partialize: (s) => ({ toggled: s.toggled, channel: s.channel }) },
   ),
@@ -156,16 +160,60 @@ export function interact(uid, { action } = {}) {
       const m = useMusic.getState();
       if (!m.playing && m.source !== 'spotify' && !m.tracks().length) { useUI.getState().openPanel('music'); return; }
       sfx('click');
+      const wasPlaying = m.playing;
       m.toggle();
+      usedItem(p.itemId, !wasPlaying);
       return;
     }
-    if (def.kind === 'toggle') { useProps.getState().setOn(uid, !isOn(uid, p.itemId)); sfx('click'); }
-    else useProps.getState().pulse(uid);
+    if (def.kind === 'toggle') {
+      const on = !isOn(uid, p.itemId);
+      useProps.getState().setOn(uid, on);
+      sfx('click');
+      usedItem(p.itemId, on);
+    } else {
+      useProps.getState().pulse(uid);
+      usedItem(p.itemId, true);
+    }
   };
   if (distanceToItem(p, g.placed) <= REACH - 0.35) { doIt(); return; }
   const stand = frontSpots(p, g.placed, blocked)[0] || standSpots(centreXZ, [0.6, 0.9, 1.2], yaw, blocked)[0];
   if (!stand) { doIt(); return; }
   goThen(stand, doIt, blocked);
+}
+
+/**
+ * Do a to-do at an item (make the bed, wash the dishes…): walk over, face it, do it.
+ * Works for any piece, even ones with no action of their own (a desk, a wardrobe).
+ */
+export function doChoreAt(uid, choreId) {
+  const g = useGame.getState();
+  const p = g.placed.find((x) => x.uid === uid);
+  const chore = choreById[choreId];
+  if (!p || !chore || actor.travelling) return;
+  const blocked = blockedNow();
+  const centre = itemToWorld(p, g.placed, [0, 0, 0]);
+  const centreXZ = [centre[0], centre[2]];
+  const yaw = placementTransform(p, g.placed).rotY;
+  const doIt = () => {
+    facePoint(centreXZ);
+    const def = interactionFor(p.itemId);
+    if (chore.fx === 'tap' && def?.fx === 'tap') useProps.getState().pulse(uid); // the tap runs
+    else sfx('whoosh');
+    setTimeout(() => { useProps.getState().sparkle(uid); finishChore(choreId); }, chore.fx === 'tap' ? 1400 : 350);
+  };
+  if (distanceToItem(p, g.placed) <= REACH - 0.35) { doIt(); return; }
+  const stand = frontSpots(p, g.placed, blocked)[0] || standSpots(centreXZ, [0.6, 0.9, 1.2], yaw, blocked)[0];
+  if (!stand) { doIt(); return; }
+  goThen(stand, doIt, blocked);
+}
+
+/** Feed or cuddle the capybara (it's always right beside you). */
+export function petCapybara(choreId) {
+  stopScript();
+  if (actor.petPos) facePoint(actor.petPos);
+  actor.petTreat = { at: performance.now(), feed: choreId === 'feed_capy' };
+  sfx(choreId === 'feed_capy' ? 'plop' : 'hug');
+  if (choreId) setTimeout(() => finishChore(choreId), 700);
 }
 
 function goThen(stand, then, blocked) {
