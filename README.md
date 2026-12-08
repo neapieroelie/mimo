@@ -30,7 +30,10 @@ npm run dev:all        # game on http://localhost:5173  +  AI proxy on :8787
 ## 2. Test the whole loop (≈3 minutes)
 
 1. The room loads behind Angel’s receipt-style start menu. **START GAME** drops you into it (bed, desk, plant, character and capybara).
-2. **receipts** (bottom) opens the Journal notebook. Use **Upload photo** (any image), the round **scan** button, or **Enter manually**. The coloured tabs on the notebook’s edge are the steps.
+2. **journal** (bottom, or **J**) opens the Journal notebook on its **Contents** page. The coloured tabs are its
+   sections: Contents · **Log a receipt** · **Write a page** (free writing with a mood and optional prompts, typed
+   or spoken) · **My pages** (read, edit, delete) · **Past receipts**. Pages are saved with your game (and in your
+   cloud save) and are never sent to the AI. In **Log a receipt**, Use **Upload photo** (any image), the round **scan** button, or **Enter manually**. The coloured tabs on the notebook’s edge are the steps.
    In demo mode the photo isn’t read: you get sample receipt data, clearly marked.
 3. **Check the details**: edit names, prices or categories, delete items, add items. Then **Looks right**.
 4. **Why did you buy it?** Type a reason, or tap the mic and speak (Chrome, Edge or Safari).

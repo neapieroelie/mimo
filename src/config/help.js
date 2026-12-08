@@ -16,7 +16,7 @@ export const WHAT_IS_MIMO = {
 };
 
 export const HOW_TO_PLAY = [
-  { title: 'Log a receipt', text: 'Tap **receipts** at the bottom. Take a photo of a receipt, upload one, or type it in. Check the items look right.' },
+  { title: 'Log a receipt', text: 'Open your **journal** (bottom of the screen) and choose **Log a receipt**. Take a photo, upload one, or type it in. Check the items look right.' },
   { title: 'Say why you bought it', text: 'For each item, write (or say) why you got it. “My shoes were broken” is different from “I was bored”.' },
   { title: 'See what Mimo thinks', text: 'Each item is **Intentional**, **Excess** or needs a bit more context. Not quite right? Explain more before you apply it.' },
   { title: 'Grow your home', text: 'Intentional buys give points. Points level you up: every level opens a room and a set of furniture in the **catalogue**.' },
@@ -29,6 +29,15 @@ export const FAQ = [
   {
     q: 'How do I play?',
     a: HOW_TO_PLAY.map((s) => `**${s.title}.** ${s.text}`),
+  },
+  {
+    q: 'Where do I write in my journal?',
+    a: [
+      'Tap **journal** at the bottom of the screen (or press **J**). It opens on the **Contents** page.',
+      '**Write a page** for free writing: pick a mood, use one of the prompts if you like, then **Save page**. You can also speak instead of typing.',
+      '**My pages** keeps everything you wrote: read, edit or delete a page. **Past receipts** has your receipts and reflections.',
+      'The coloured tabs on the edge of the notebook jump between sections. A receipt you’re halfway through waits for you.',
+    ],
   },
   {
     q: 'How do I move my character?',
@@ -93,7 +102,7 @@ export const SHORTCUTS = [
     [['Esc'], 'Cancel / close'],
   ] },
   { group: 'Menus', keys: [
-    [['J'], 'Receipts journal'],
+    [['J'], 'Journal'],
     [['C'], 'Catalogue'],
     [['?'], 'This help'],
     [['Esc'], 'Close a panel'],

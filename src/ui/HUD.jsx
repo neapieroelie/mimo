@@ -96,8 +96,8 @@ export default function HUD() {
       {!busy && !ui.panel && (
         <>
           <nav className="hud-bottom" aria-label="Main">
-            <button className="receipt-hud" onClick={() => ui.openPanel('journal')} aria-label="Journal: log a receipt" title="Journal">
-              <img src={ICONS.receipt} alt="" /><span>receipts</span>
+            <button className="receipt-hud" onClick={() => ui.openPanel('journal')} aria-label="Journal: log receipts and write pages" title="Journal (J)">
+              <img src={ICONS.receipt} alt="" /><span>journal</span>
             </button>
             <button className="cart-hud" onClick={() => ui.openPanel('catalogue')} aria-label="Catalogue" title="Catalogue">
               <span className="disc"><img src={ICONS.cart} alt="" /></span><span>catalogue</span>

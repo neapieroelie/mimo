@@ -24,7 +24,7 @@ export const useUI = create((set, get) => ({
   /** fade-to-cream while walking through a door */
   fade: false,
   /** Journal draft survives closing the sheet */
-  journal: { view: 'home' },
+  journal: { view: 'contents' },
 
   openMenu: (menu) => set({ menu, menuPage: 'main', panel: null, selectedUid: null, tidyOpen: false }),
   closeMenu: () => set({ menu: null, menuPage: 'main' }),
@@ -73,6 +73,7 @@ export const useUI = create((set, get) => ({
   },
 
   setJournal: (patch) => set((s) => ({ journal: { ...s.journal, ...patch } })),
-  resetJournal: () => set({ journal: { view: 'home' } }),
+  /** Clear the receipt in progress and go to a journal page ('contents' = the start). */
+  resetJournal: (view = 'contents') => set({ journal: { view } }),
   setAIStatus: (aiStatus) => set({ aiStatus: { ...aiStatus, checked: true } }),
 }));

@@ -4,7 +4,9 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   Camera, PenLine, Plus, Trash2, Mic, MicOff, Sparkles, Leaf, Package, ImageUp,
   AlertCircle, RefreshCw, CheckCircle2, HelpCircle, ShieldCheck, MessageCircle,
+  BookOpen, Receipt, NotebookPen, Library, ChevronRight, Pencil, Check,
 } from 'lucide-react';
+import { PROMPTS, MOODS, promptOfTheDay } from '../../config/journal.js';
 import { useGame } from '../../game/store.js';
 import { useUI } from '../uiStore.js';
 import { PURCHASE_CATEGORIES } from '../../config/progression.js';
@@ -14,18 +16,26 @@ import { pointsForAssessment } from '../../game/logic/progression.js';
 import { useVoice, micExplained, setMicExplained } from './useVoice.js';
 import { Notebook, Rule } from '../brand/Brand.jsx';
 
-const STEPS = [
-  { id: 'add', color: 'rose-milk', label: 'Add a receipt' },
-  { id: 'review', color: 'honey-butter', label: 'Check the details' },
-  { id: 'reflect', color: 'soft-sage', label: 'Why did you buy it?' },
-  { id: 'feedback', color: 'morning-mist', label: 'Mimo’s thoughts' },
+// The coloured tab markers are the journal's sections.
+const SECTIONS = [
+  { id: 'contents', color: 'warm-linen', label: 'Contents' },
+  { id: 'receipt', color: 'rose-milk', label: 'Log a receipt' },
+  { id: 'write', color: 'soft-sage', label: 'Write a page' },
+  { id: 'pages', color: 'honey-butter', label: 'My pages' },
   { id: 'history', color: 'lilac-haze', label: 'Past receipts' },
+];
+// Logging a receipt has four steps, shown as a little bar at the top of the page.
+const FLOW = [
+  { id: 'add', label: 'Add' },
+  { id: 'review', label: 'Check' },
+  { id: 'reflect', label: 'Why' },
+  { id: 'feedback', label: 'Mimo’s thoughts' },
 ];
 const STEP_OF = {
   home: 'add', camera: 'add', processing: 'add', 'scan-failed': 'add', duplicate: 'add',
   review: 'review', reflect: 'reflect', assessing: 'feedback', assessment: 'feedback', result: 'feedback',
-  history: 'history', entry: 'history',
 };
+const SECTION_OF = (view) => (STEP_OF[view] ? 'receipt' : { contents: 'contents', write: 'write', pages: 'pages', history: 'history', entry: 'history' }[view] || 'contents');
 const VERDICT = {
   intentional: { label: 'Intentional', icon: CheckCircle2 },
   excess: { label: 'Excess spending', icon: Package },
@@ -51,21 +61,18 @@ export default function Journal() {
   const set = useUI((s) => s.setJournal);
   const narrow = useNarrow();
   const close = () => useUI.getState().closePanel();
-  const step = STEP_OF[j.view] || 'add';
+  const section = SECTION_OF(j.view);
   const busy = j.view === 'processing' || j.view === 'assessing';
-
-  const reached = ['add', 'history'];
-  if (j.receipt) reached.push('review');
-  if (j.fingerprint) reached.push('reflect');
-  if (j.assessment || j.result) reached.push('feedback');
+  // tabs: jump between sections; a receipt in progress waits where you left it
   const go = (id) => {
     if (busy) return;
-    const view = { add: j.result ? 'home' : (j.view === 'camera' ? 'camera' : 'home'), review: 'review', reflect: 'reflect', feedback: j.result ? 'result' : 'assessment', history: 'history' }[id];
-    set({ view });
+    const leaving = STEP_OF[j.view] ? { flowView: j.view } : {};
+    const view = id === 'receipt' ? (j.result ? 'home' : j.flowView || 'home') : { contents: 'contents', write: 'write', pages: 'pages', history: 'history' }[id];
+    set({ ...leaving, view });
   };
 
-  const View = VIEWS[j.view] || VIEWS.home;
-  const book = { steps: STEPS, active: step, reached: busy ? [step] : reached, onSelect: go, onClose: close, labelledBy: 'journal-title', narrow };
+  const View = VIEWS[j.view] || VIEWS.contents;
+  const book = { steps: SECTIONS, active: section, reached: busy ? [section] : SECTIONS.map((x) => x.id), onSelect: go, onClose: close, labelledBy: 'journal-title', narrow, flow: !!STEP_OF[j.view] };
 
   return (
     <div className="book-layer">
@@ -79,14 +86,15 @@ const BookCtx = createContext(null);
 /** Each view returns {left, right, footer}; this wraps it as its own component so hooks stay stable. */
 function asView(fn) {
   return function JournalView() {
-    const { narrow, ...nb } = useContext(BookCtx);
-    const { left, right, footer } = fn();
+    const { narrow, flow, ...nb } = useContext(BookCtx);
+    const out = fn();
+    const left = flow ? <><FlowSteps />{out.left}</> : out.left;
     return (
       <Notebook
         {...nb}
         left={narrow ? null : left}
-        right={narrow ? <>{left}<div style={{ height: 20 }} />{right}</> : right}
-        footer={footer}
+        right={narrow ? <>{left}<div style={{ height: 20 }} />{out.right}</> : out.right}
+        footer={out.footer}
       />
     );
   };
@@ -128,6 +136,9 @@ function DemoNotice({ compact }) {
 
 const HistoryComp = asView(HistoryView);
 const VIEWS = {
+  contents: asView(ContentsView),
+  write: asView(WriteView),
+  pages: asView(PagesView),
   home: asView(HomeView),
   camera: asView(CameraView),
   processing: asView(ProcessingView),
@@ -155,7 +166,7 @@ function HomeView() {
   return {
     left: (
       <>
-        <PageTitle kicker="step 1 of 4">Upload receipt</PageTitle>
+        <PageTitle kicker="log a receipt">Upload receipt</PageTitle>
         <p className="muted" style={{ marginBottom: 18 }}>Log something you bought in real life, then take a moment to think about why.</p>
         <button
           className={`dropzone ${drag ? 'drag' : ''}`}
@@ -245,7 +256,7 @@ function CameraView() {
   return {
     left: (
       <>
-        <PageTitle kicker="step 1 of 4">Scan receipt</PageTitle>
+        <PageTitle kicker="log a receipt">Scan receipt</PageTitle>
         {state === 'denied'
           ? <div className="notice bad small"><AlertCircle size={18} style={{ flex: 'none' }} /><span>Camera access wasn’t allowed. You can upload a photo or enter the purchase by hand instead.</span></div>
           : <p className="muted">Mimo would like to use your camera, only to photograph your receipt. The photo is read once and then thrown away. Your browser will ask you to confirm.</p>}
@@ -280,7 +291,7 @@ function ProcessingView() {
   return {
     left: (
       <>
-        <PageTitle kicker="step 1 of 4">Reading your receipt</PageTitle>
+        <PageTitle kicker="log a receipt">Reading your receipt</PageTitle>
         {j.preview && <img src={j.preview} alt="Your receipt photo" className="receipt-thumb" style={{ width: 140, height: 190 }} />}
       </>
     ),
@@ -294,7 +305,7 @@ function ScanFailedView() {
   return {
     left: (
       <>
-        <PageTitle kicker="step 1 of 4">Couldn’t read that</PageTitle>
+        <PageTitle kicker="log a receipt">Couldn’t read that</PageTitle>
         <div className="notice bad"><AlertCircle size={20} style={{ flex: 'none' }} /><span>{j.scanNote}</span></div>
         <p className="small muted" style={{ marginTop: 14 }}>Try a flatter, brighter photo with the whole receipt in frame, or type the items in yourself.</p>
       </>
@@ -356,7 +367,7 @@ function ReviewView() {
   return {
     left: (
       <>
-        <PageTitle kicker="step 2 of 4">Check the details</PageTitle>
+        <PageTitle kicker="log a receipt">Check the details</PageTitle>
         {j.scanMode === 'demo' && <DemoNotice />}
         {j.scanNote && j.scanMode !== 'demo' && <div className="notice warn small"><AlertCircle size={18} style={{ flex: 'none' }} /><span>{j.scanNote}</span></div>}
         <p className="small muted" style={{ margin: '12px 0' }}>{j.source === 'manual' ? 'Add what you bought.' : 'Here’s what I found. Fix anything that looks off before you confirm.'}</p>
@@ -453,7 +464,7 @@ function ReflectView() {
   return {
     left: (
       <>
-        <PageTitle kicker="step 3 of 4">Why did you buy it?</PageTitle>
+        <PageTitle kicker="log a receipt">Why did you buy it?</PageTitle>
         <p className="muted">There are no wrong answers. An honest sentence or two helps Mimo understand your habits. Type, or tap the mic and say it.</p>
         {j.assessError && (
           <div className="notice bad small" style={{ marginTop: 14 }}>
@@ -548,7 +559,7 @@ function ReceiptSummary({ r }) {
 function AssessingView() {
   const j = useUI((s) => s.journal);
   return {
-    left: (<><PageTitle kicker="step 4 of 4">Mimo’s thoughts</PageTitle><ReceiptSummary r={j.receipt} /></>),
+    left: (<><PageTitle kicker="log a receipt">Mimo’s thoughts</PageTitle><ReceiptSummary r={j.receipt} /></>),
     right: <><Loading text="Thinking about your reasons and past purchases…" /><DemoNotice compact /></>,
   };
 }
@@ -561,7 +572,7 @@ function AssessmentView() {
   const [open, setOpen] = useState({});
   if (!a) {
     return {
-      left: <PageTitle kicker="step 4 of 4">Mimo’s thoughts</PageTitle>,
+      left: <PageTitle kicker="log a receipt">Mimo’s thoughts</PageTitle>,
       right: (
         <div className="stack">
           <div className="notice bad"><AlertCircle size={20} style={{ flex: 'none' }} /><span>{j.assessError || 'The assessment didn’t come through.'}</span></div>
@@ -602,7 +613,7 @@ function AssessmentView() {
   return {
     left: (
       <>
-        <PageTitle kicker="step 4 of 4">Mimo’s thoughts</PageTitle>
+        <PageTitle kicker="log a receipt">Mimo’s thoughts</PageTitle>
         {a.mode === 'demo' && <DemoNotice />}
         {j.assessError && <div className="notice bad small"><AlertCircle size={18} style={{ flex: 'none' }} /><span>{j.assessError}</span></div>}
         {a.overallMessage && <p className="display" style={{ fontSize: 20, margin: '14px 0' }}>{a.overallMessage}</p>}
@@ -679,7 +690,7 @@ function ResultView() {
     ),
     footer: (
       <>
-        <button className="btn btn-ghost" onClick={() => useUI.getState().resetJournal()}>Log another</button>
+        <button className="btn btn-ghost" onClick={() => useUI.getState().resetJournal('home')}>Log another</button>
         <button className="btn btn-primary" onClick={() => { useUI.getState().resetJournal(); useUI.getState().closePanel(); }}>Back to my room</button>
       </>
     ),
@@ -741,5 +752,208 @@ function HistoryView() {
         })}
       </div>
     ) : <div style={{ display: 'grid', placeItems: 'center', minHeight: '100%' }}><p className="muted small">Pick a receipt to see your reflection.</p></div>,
+  };
+}
+
+/* ── Receipt steps bar (inside "Log a receipt") ──────── */
+function FlowSteps() {
+  const j = useUI((s) => s.journal);
+  const set = useUI((s) => s.setJournal);
+  const busy = j.view === 'processing' || j.view === 'assessing';
+  const reached = ['add'];
+  if (j.receipt) reached.push('review');
+  if (j.fingerprint) reached.push('reflect');
+  if (j.assessment || j.result) reached.push('feedback');
+  const current = STEP_OF[j.view];
+  const go = (id) => {
+    if (busy || !reached.includes(id) || id === current) return;
+    set({ view: { add: j.result ? 'home' : 'home', review: 'review', reflect: 'reflect', feedback: j.result ? 'result' : 'assessment' }[id] });
+  };
+  return (
+    <ol className="flow-steps" aria-label="Logging a receipt">
+      {FLOW.map((f, i) => {
+        const state = f.id === current ? 'on' : reached.includes(f.id) ? 'done' : '';
+        return (
+          <li key={f.id} className={state}>
+            <button type="button" onClick={() => go(f.id)} disabled={busy || !reached.includes(f.id)} aria-current={f.id === current ? 'step' : undefined}>
+              <span className="n">{state === 'done' && f.id !== current ? <Check size={11} /> : i + 1}</span>{f.label}
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/* ── Contents: where everything is ───────────────────── */
+function ContentsView() {
+  const set = useUI((s) => s.setJournal);
+  const purchases = useGame((s) => s.purchases);
+  const pages = useGame((s) => s.journalPages) || [];
+  const j = useUI((s) => s.journal);
+  const today = new Date();
+  const prompt = promptOfTheDay(today);
+  const inProgress = j.receipt && !j.result;
+  const items = [
+    { id: 'receipt', icon: Receipt, color: 'rose-milk', title: inProgress ? 'Finish your receipt' : 'Log a receipt', text: 'Scan, upload or type something you bought, then think about why.', go: () => set({ view: inProgress ? (j.flowView || 'review') : 'home' }) },
+    { id: 'write', icon: NotebookPen, color: 'soft-sage', title: 'Write a page', text: 'Free writing: how today felt, what you want, what you skipped.', go: () => set({ view: 'write', pageId: null, draft: '', mood: null, prompt: null }) },
+    { id: 'pages', icon: BookOpen, color: 'honey-butter', title: 'My pages', text: pages.length ? `${pages.length} page${pages.length === 1 ? '' : 's'} so far.` : 'Everything you write lives here.', go: () => set({ view: 'pages' }) },
+    { id: 'history', icon: Library, color: 'lilac-haze', title: 'Past receipts', text: purchases.length ? `${purchases.length} receipt${purchases.length === 1 ? '' : 's'} and what you thought about them.` : 'Your logged receipts and reflections.', go: () => set({ view: 'history' }) },
+  ];
+  return {
+    left: (
+      <>
+        <PageTitle kicker={today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}>My journal</PageTitle>
+        <p className="muted">A quiet place for your receipts and your thoughts. Pick where to go, or use the coloured tabs on the edge.</p>
+        <div className="prompt-card">
+          <span className="xs page-kicker">Today’s question</span>
+          <p className="display">{prompt}</p>
+          <button className="btn btn-sm" onClick={() => set({ view: 'write', pageId: null, draft: '', mood: null, prompt })}><PenLine size={15} /> Write about it</button>
+        </div>
+        <div className="row" style={{ gap: 10, marginTop: 16 }}>
+          <div className="result-tile" style={{ background: 'var(--oat-milk)' }}><div className="big">{purchases.length}</div><div className="small">receipts</div></div>
+          <div className="result-tile" style={{ background: 'var(--oat-milk)' }}><div className="big">{pages.length}</div><div className="small">pages</div></div>
+        </div>
+      </>
+    ),
+    right: (
+      <nav className="toc" aria-label="Journal contents">
+        <h3 className="toc-title">Contents</h3>
+        {items.map((it, i) => (
+          <button key={it.id} className="toc-row" onClick={it.go} style={{ '--accent': `var(--${it.color})` }}>
+            <span className="toc-n">{String(i + 1).padStart(2, '0')}</span>
+            <span className="toc-icon"><it.icon size={20} aria-hidden /></span>
+            <span className="toc-text"><b>{it.title}</b><span className="small muted">{it.text}</span></span>
+            <ChevronRight size={18} aria-hidden className="toc-go" />
+          </button>
+        ))}
+      </nav>
+    ),
+  };
+}
+
+/* ── Write a page ─────────────────────────────────────── */
+function WriteView() {
+  const j = useUI((s) => s.journal);
+  const set = useUI((s) => s.setJournal);
+  const pages = useGame((s) => s.journalPages) || [];
+  const editing = j.pageId ? pages.find((p) => p.id === j.pageId) : null;
+  const draft = j.draft ?? '';
+  const voice = useVoice((text) => set({ draft: text }));
+  const save = () => {
+    if (voice.listening) voice.stop();
+    const id = useGame.getState().savePage({ id: editing?.id, text: draft, mood: j.mood || null, prompt: j.prompt || null });
+    if (!id) return;
+    useUI.getState().toast(editing ? 'Page updated' : 'Saved to your journal');
+    set({ view: 'pages', pageId: id, draft: '', mood: null, prompt: null });
+  };
+  const date = editing ? new Date(editing.createdAt) : new Date();
+  return {
+    left: (
+      <>
+        <PageTitle kicker={editing ? 'editing a page' : 'a new page'}>Write a page</PageTitle>
+        <p className="muted small">Anything goes. Nobody reads this but you (and it isn’t sent to the AI).</p>
+        <h4 className="journal-h4">How are you feeling?</h4>
+        <div className="mood-row" role="radiogroup" aria-label="Mood">
+          {MOODS.map((m) => (
+            <button key={m.id} role="radio" aria-checked={j.mood === m.id} className={`mood ${j.mood === m.id ? 'on' : ''}`} style={{ '--mood': `var(--${m.color})` }} onClick={() => set({ mood: j.mood === m.id ? null : m.id })}>
+              <span className="dot" />{m.label}
+            </button>
+          ))}
+        </div>
+        <h4 className="journal-h4">Need a starting point?</h4>
+        <div className="prompt-list">
+          {PROMPTS.map((p) => (
+            <button key={p} className={`prompt-chip ${j.prompt === p ? 'on' : ''}`} onClick={() => set({ prompt: j.prompt === p ? null : p })}>{p}</button>
+          ))}
+        </div>
+      </>
+    ),
+    right: (
+      <div className="lined-page">
+        <div className="lined-head">
+          <span className="xs page-kicker">{date.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
+          {j.prompt && <p className="display lined-prompt">{j.prompt}</p>}
+        </div>
+        <textarea className="lined" value={draft} onChange={(e) => set({ draft: e.target.value })} placeholder={j.prompt ? 'Start writing…' : 'Dear journal…'} aria-label="Your page" autoFocus />
+        {voice.supported && (
+          <div className="row" style={{ gap: 8 }}>
+            <button className={`btn btn-sm ${voice.listening ? 'btn-rose' : 'btn-ghost'}`} onClick={() => (voice.listening ? voice.stop() : voice.start(draft))}>
+              {voice.listening ? <><MicOff size={15} /> Stop</> : <><Mic size={15} /> Speak instead</>}
+            </button>
+            {voice.error && <span className="xs muted">{voice.error}</span>}
+          </div>
+        )}
+      </div>
+    ),
+    footer: (
+      <>
+        {editing && <button className="btn btn-ghost" onClick={() => set({ view: 'pages', draft: '', mood: null, prompt: null })}>Cancel</button>}
+        <button className="btn btn-primary" onClick={save} disabled={!draft.trim()}><Check size={16} /> {editing ? 'Save changes' : 'Save page'}</button>
+      </>
+    ),
+  };
+}
+
+/* ── My pages ─────────────────────────────────────────── */
+function PagesView() {
+  const j = useUI((s) => s.journal);
+  const set = useUI((s) => s.setJournal);
+  const pages = useGame((s) => s.journalPages) || [];
+  const [confirm, setConfirm] = useState(false);
+  const p = pages.find((x) => x.id === j.pageId) || pages[0];
+  const moodOf = (id) => MOODS.find((m) => m.id === id);
+  const fmt = (t) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return {
+    left: (
+      <>
+        <PageTitle>My pages</PageTitle>
+        {pages.length === 0 ? (
+          <div className="stack">
+            <p className="muted small">Nothing written yet. Your pages will show up here.</p>
+            <button className="btn" onClick={() => set({ view: 'write', pageId: null, draft: '', mood: null, prompt: null })}><PenLine size={16} /> Write your first page</button>
+          </div>
+        ) : (
+          <div className="stack" style={{ gap: 0 }}>
+            {pages.map((x) => {
+              const m = moodOf(x.mood);
+              return (
+                <button key={x.id} className={`history-row ${p && x.id === p.id ? 'on' : ''}`} onClick={() => { setConfirm(false); set({ view: 'pages', pageId: x.id }); }}>
+                  <span className="mood-dot" style={{ background: m ? `var(--${m.color})` : 'transparent' }} title={m?.label} />
+                  <span className="grow" style={{ textAlign: 'left', minWidth: 0 }}>
+                    <strong className="page-line">{x.prompt || x.text.split('\n')[0]}</strong>
+                    <span className="xs muted" style={{ display: 'block' }}>{fmt(x.createdAt)}{m ? ` · ${m.label}` : ''}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </>
+    ),
+    right: p ? (
+      <div className="lined-page">
+        <div className="lined-head">
+          <span className="xs page-kicker">{new Date(p.createdAt).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}{moodOf(p.mood) ? ` · feeling ${moodOf(p.mood).label.toLowerCase()}` : ''}</span>
+          {p.prompt && <p className="display lined-prompt">{p.prompt}</p>}
+        </div>
+        <div className="lined read">{p.text}</div>
+      </div>
+    ) : <div style={{ display: 'grid', placeItems: 'center', minHeight: '100%' }}><p className="muted small">Your pages will appear here.</p></div>,
+    footer: p ? (
+      confirm ? (
+        <>
+          <span className="small" style={{ marginRight: 'auto' }}>Delete this page? It can’t be undone.</span>
+          <button className="btn btn-ghost" onClick={() => setConfirm(false)}>Keep it</button>
+          <button className="btn btn-rose" onClick={() => { useGame.getState().deletePage(p.id); setConfirm(false); set({ pageId: null }); useUI.getState().toast('Page deleted'); }}><Trash2 size={15} /> Delete</button>
+        </>
+      ) : (
+        <>
+          <button className="btn btn-ghost" onClick={() => setConfirm(true)}><Trash2 size={15} /> Delete</button>
+          <button className="btn" onClick={() => set({ view: 'write', pageId: p.id, draft: p.text, mood: p.mood, prompt: p.prompt })}><Pencil size={15} /> Edit</button>
+          <button className="btn btn-primary" onClick={() => set({ view: 'write', pageId: null, draft: '', mood: null, prompt: null })}><PenLine size={15} /> New page</button>
+        </>
+      )
+    ) : null,
   };
 }

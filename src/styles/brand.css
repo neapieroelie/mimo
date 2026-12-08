@@ -286,3 +286,46 @@
 .col-thumbs img { width: 90%; height: 90%; object-fit: contain; }
 .col-thumbs .locked img { filter: grayscale(.8) opacity(.45); }
 @media (max-width: 760px) { .use-tag { top: 106px; } .cat-progress { min-width: 0; } .bar { width: 90px; } }
+
+/* ── journal: contents, writing, pages ────────────────── */
+.flow-steps { list-style: none; margin: -8px 0 18px; padding: 0; display: flex; gap: 4px; flex-wrap: wrap; }
+.flow-steps li button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: var(--oat-milk); color: var(--text-secondary); border-radius: 999px; padding: 5px 11px 5px 5px; font: 600 12px/1 var(--font-body); cursor: pointer; }
+.flow-steps li button:disabled { cursor: default; opacity: .6; }
+.flow-steps .n { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--porcelain); font-size: 11px; }
+.flow-steps li.done button { color: var(--text-primary); }
+.flow-steps li.done .n { background: var(--soft-sage); }
+.flow-steps li.on button { background: var(--rose-milk); color: var(--dark-cocoa, #51483F); opacity: 1; }
+.flow-steps li.on .n { background: var(--porcelain); }
+.prompt-card { margin-top: 18px; padding: 16px 18px; border-radius: 22px; background: var(--oat-milk); display: grid; gap: 8px; justify-items: start; box-shadow: inset 4px 0 0 var(--soft-sage); }
+.prompt-card .display { font-size: 19px; margin: 0; line-height: 1.25; }
+.toc { display: grid; gap: 10px; align-content: start; }
+.toc-title { margin-bottom: 4px; }
+.toc-row { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 12px; text-align: left; padding: 14px 14px 14px 12px; border-radius: 20px; border: 0; background: var(--oat-milk); cursor: pointer; font-family: var(--font-body); color: var(--text-primary); box-shadow: inset 0 -3px 0 var(--accent); transition: transform .15s ease, background .15s ease; }
+.toc-row:hover { transform: translateX(4px); background: color-mix(in srgb, var(--accent) 30%, var(--oat-milk)); }
+.toc-n { font-variant-numeric: tabular-nums; color: var(--text-secondary); font-size: 13px; }
+.toc-icon { width: 40px; height: 40px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; color: var(--dark-cocoa, #51483F); }
+.toc-text { display: grid; gap: 2px; }
+.toc-text b { font-family: var(--font-display); font-weight: 500; font-size: 18px; }
+.toc-go { color: var(--text-secondary); }
+.journal-h4 { margin: 20px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-secondary); }
+.mood-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.mood { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--porcelain); border-radius: 999px; padding: 6px 12px 6px 8px; font: 600 13px/1 var(--font-body); color: var(--text-primary); cursor: pointer; }
+.mood .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--mood); box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.mood.on { background: var(--mood); border-color: transparent; }
+.mood.on .dot { background: var(--porcelain); }
+.prompt-list { display: grid; gap: 6px; }
+.prompt-chip { text-align: left; border: 0; background: var(--oat-milk); border-radius: 14px; padding: 9px 12px; font: 500 13.5px/1.3 var(--font-body); color: var(--text-primary); cursor: pointer; }
+.prompt-chip:hover { background: color-mix(in srgb, var(--soft-sage) 40%, var(--oat-milk)); }
+.prompt-chip.on { background: var(--soft-sage); }
+.lined-page { display: grid; grid-template-rows: auto 1fr auto; gap: 10px; min-height: 100%; }
+.lined-head { display: grid; gap: 6px; }
+.lined-prompt { font-size: 20px; margin: 0; line-height: 1.25; }
+.lined {
+  width: 100%; min-height: 320px; resize: none; border: 0; outline: none; background-color: transparent;
+  font: 400 16px/32px var(--font-body); color: var(--text-primary); padding: 4px 4px 0;
+  background-image: repeating-linear-gradient(to bottom, transparent 0 31px, rgba(117,105,92,.18) 31px 32px);
+  background-attachment: local;
+}
+.lined.read { white-space: pre-wrap; overflow-wrap: anywhere; }
+.mood-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; margin-right: 10px; box-shadow: inset 0 0 0 1px rgba(117,105,92,.25); }
+.page-line { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -7,6 +7,7 @@ import { levelForPoints, levelsGained, pointsForAssessment, cleaningCost, unlock
 import { pickClutter, findClutterSpot, relocateCovered, hashString } from './logic/clutter.js';
 import { resolvePlacement, dependents, fromCell } from './logic/placement.js'; // eslint-disable-line no-unused-vars
 import { turn, unturn } from './logic/shapes.js';
+import { todayLocal } from './logic/receipts.js';
 import { furnitureById } from '../config/assets.js';
 import { actorPositions } from './logic/actors.js';
 import { CLUTTER } from '../config/progression.js';
@@ -115,6 +116,8 @@ const initialState = () => ({
   doorwayNotice: 0,
   outfit: { ...STARTING_OUTFIT },
   purchases: [],
+  /** Free-writing journal pages: { id, createdAt, updatedAt, date, text, mood, prompt }. */
+  journalPages: [],
   fingerprints: [],
   imageHashes: [],
 });
@@ -250,6 +253,24 @@ export const useGame = create(
           const deps = new Set(dependents(s.placed, uidToRemove).map((d) => d.uid));
           return { placed: s.placed.filter((p) => p.uid !== uidToRemove && !deps.has(p.uid)) };
         });
+      },
+
+      // ── Journal pages (free writing) ─────────────────────
+      savePage({ id, text, mood = null, prompt = null }) {
+        const clean = (text || '').trim();
+        if (!clean) return null;
+        const now = Date.now();
+        const pages = get().journalPages || [];
+        if (id && pages.some((p) => p.id === id)) {
+          set({ journalPages: pages.map((p) => (p.id === id ? { ...p, text: clean, mood, prompt, updatedAt: now } : p)) });
+          return id;
+        }
+        const page = { id: uid('page'), createdAt: now, updatedAt: now, date: todayLocal(), text: clean, mood, prompt };
+        set({ journalPages: [page, ...pages] });
+        return page.id;
+      },
+      deletePage(id) {
+        set({ journalPages: (get().journalPages || []).filter((p) => p.id !== id) });
       },
 
       // ── Cleaning ───────────────────────────────────────
