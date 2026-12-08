@@ -289,3 +289,6 @@ export const useGame = create(
 
 // the current room's size follows the saved room
 activateRoom(useGame.getState().currentRoom || START_ROOM);
+
+// test hook (screenshots / browser checks), like window.__mimoActor
+if (typeof window !== 'undefined') window.__mimoGame = useGame;

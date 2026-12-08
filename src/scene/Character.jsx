@@ -18,6 +18,7 @@ import { useModel } from './Model.jsx';
 import { actor } from './actorState.js';
 import { doorAt } from '../game/logic/rooms.js';
 import { stepIntoDoor, clearLockedNotice } from './travel.js';
+import { interact, nearestUsable, stopScript } from './interact.js';
 
 const CLICK_SLOP = 6;
 const STRIDE = 0.34; // metres per full gait cycle
@@ -31,6 +32,9 @@ function setMorph(root, meshName, key, value) {
     }
   });
 }
+const ease = (k) => k * k * (3 - 2 * k);
+const HOP = 0.42; // s to hop onto / off a bed or seat
+const BOUNCE = 0.56; // s per bounce
 const lerpAngle = (a, b, t) => a + ((((b - a) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * t;
 const typing = (el) => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 const eyesOn = () => useUI.getState().view === 'eyes';
@@ -51,7 +55,14 @@ function useKeyboard() {
       }
       // eyes view: left / right arrows turn your head instead of side-stepping
       if (eyesOn() && (k === 'arrowleft' || k === 'arrowright')) { actor.keys.add(k === 'arrowleft' ? 'tl' : 'tr'); e.preventDefault(); return; }
-      if (MOVE_KEYS[k]) { actor.keys.add(MOVE_KEYS[k]); actor.path = null; actor.target = null; e.preventDefault(); }
+      if (MOVE_KEYS[k]) { actor.keys.add(MOVE_KEYS[k]); actor.path = null; actor.target = null; actor.onArrive = null; e.preventDefault(); }
+      // E: use the nearest thing (or stand up)
+      if (k === 'e' && !e.repeat && !e.metaKey && !e.ctrlKey) {
+        if (actor.script && actor.script.stage === 'sitting') { stopScript(); return; }
+        const near = nearestUsable();
+        if (near) interact(near.uid);
+        return;
+      }
       // Space jumps unless a button has *keyboard* focus (then Space presses it, as expected).
       const mouseFocusedButton = e.target.tagName === 'BUTTON' && !e.target.matches(':focus-visible');
       if (k === ' ' && (e.target === document.body || e.target.tagName === 'CANVAS' || mouseFocusedButton)) {
@@ -74,6 +85,68 @@ function useKeyboard() {
   }, []);
 }
 
+/**
+ * Sitting and bed-bouncing (set up by interact.js). Moves the character along a
+ * hop / bounce, and hands back the script while one is running.
+ */
+function runScript(dt, a, hipH, placed) {
+  const s = actor.script;
+  if (!s) return null;
+  const sitY = s.top - hipH * 0.78;
+  const top = s.kind === 'sit' ? sitY : s.top;
+  const gone = !placed.some((p) => p.uid === s.uid);
+  const wantsOut = actor.keys.size || actor.path || actor.stick[0] || actor.stick[1] || actor.jumpQueued || actor.travelling;
+  if (gone) { actor.script = null; actor.y = 0; actor.bounce.squash = 0; return null; }
+  if (wantsOut && (s.stage === 'sitting' || s.stage === 'bounce')) { s.stage = 'off'; s.t = 0; }
+  actor.jumpQueued = false;
+  actor.grounded = false;
+  s.t += dt;
+  s.inAir = false;
+  actor.bounce.squash = Math.max(0, actor.bounce.squash - dt * 6);
+  const toward = (from, to) => Math.atan2(to[0] - from[0], to[1] - from[1]);
+  if (s.stage === 'on') {
+    const k = Math.min(1, s.t / HOP);
+    const e = ease(k);
+    actor.pos = [s.from[0] + (s.seat[0] - s.from[0]) * e, s.from[1] + (s.seat[1] - s.from[1]) * e];
+    actor.y = top * k + 0.32 * 4 * k * (1 - k);
+    actor.facing = lerpAngle(actor.facing, s.kind === 'sit' ? s.face : toward(s.from, s.seat), Math.min(1, dt * 14));
+    s.inAir = k < 1;
+    if (k >= 1) {
+      a.land = 1;
+      s.stage = s.kind === 'bounce' ? 'bounce' : 'sitting';
+      if (s.stage === 'sitting' && eyesOn()) actor.look.yaw = s.face; // eyes view: look the way you sat
+      s.t = 0; s.n = 0;
+      actor.bounce = { uid: s.uid, squash: 1 };
+    }
+  } else if (s.stage === 'bounce') {
+    const n = Math.floor(s.t / BOUNCE);
+    const u = (s.t % BOUNCE) / BOUNCE;
+    if (n >= 4) { s.stage = 'off'; s.t = 0; actor.y = s.top; return s; }
+    actor.pos = s.seat;
+    actor.y = s.top + 0.46 * 4 * u * (1 - u);
+    if (n !== s.n) { s.n = n; a.land = 1; actor.bounce = { uid: s.uid, squash: 1 }; }
+    if (n === 3) actor.facing += dt * ((Math.PI * 2) / BOUNCE); // a twirl on the last bounce
+    s.inAir = u > 0.12 && u < 0.88;
+  } else if (s.stage === 'sitting') {
+    actor.pos = s.seat;
+    actor.y = sitY;
+    actor.facing = lerpAngle(actor.facing, s.face, Math.min(1, dt * 10));
+  } else {
+    // 'off': hop back down to where we came from
+    const k = Math.min(1, s.t / HOP);
+    const e = ease(k);
+    actor.pos = [s.seat[0] + (s.from[0] - s.seat[0]) * e, s.seat[1] + (s.from[1] - s.seat[1]) * e];
+    actor.y = top * (1 - k) + 0.3 * 4 * k * (1 - k);
+    actor.facing = lerpAngle(actor.facing, toward(s.seat, s.from), Math.min(1, dt * 12));
+    s.inAir = k < 1;
+    if (k >= 1) {
+      actor.script = null; actor.y = 0; actor.vy = 0; actor.grounded = true; a.land = 1;
+      return null;
+    }
+  }
+  return s;
+}
+
 export default function Character() {
   useKeyboard();
   const outfit = useGame((s) => s.outfit);
@@ -92,6 +165,14 @@ export default function Character() {
     return rigCharacter([base, ...worn]);
   }, [base, clothes, outfit.top, outfit.bottom, outfit.shoes]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // how high the hips are above the feet (to sit them on a seat)
+  const hipH = useMemo(() => {
+    rig.group.updateWorldMatrix(true, true);
+    return rig.bones.hips.getWorldPosition(new THREE.Vector3()).y;
+  }, [rig]);
+  const placedRef = useRef(placed);
+  placedRef.current = placed;
+
   const currentRoom = useGame((s) => s.currentRoom);
   const blocked = useMemo(() => blockedSet(placed, ROOM, roomObstacles(currentRoom)), [placed, currentRoom]);
   const blockedRef = useRef(blocked);
@@ -104,7 +185,7 @@ export default function Character() {
   }, [rig, condition]);
 
   const outer = useRef();
-  const anim = useRef({ phase: 0, walkW: 0, crouch: 0, crouchT: 0, land: 0, air: 0, blinkAt: 2 });
+  const anim = useRef({ phase: 0, walkW: 0, crouch: 0, crouchT: 0, land: 0, air: 0, sit: 0, blinkAt: 2 });
 
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20);
@@ -115,7 +196,8 @@ export default function Character() {
     const blockedNow = blockedRef.current;
 
     // 1. get out of the way if furniture was placed on us (with a little hop)
-    if (!isFree(actor.pos[0], actor.pos[1], blockedNow)) {
+    const script = runScript(dt, a, hipH, placedRef.current);
+    if (!script && !isFree(actor.pos[0], actor.pos[1], blockedNow)) {
       actor.pos = nearestFreePoint(actor.pos, blockedNow);
       actor.path = null;
       if (actor.grounded) actor.jumpQueued = true;
@@ -129,8 +211,8 @@ export default function Character() {
       actor.look.yaw += turn * EYES.turnSpeed * dt;
     }
     const [sx, sy] = actor.stick;
-    if (actor.travelling) {
-      // fading to the next room: stand still
+    if (actor.travelling || script) {
+      // fading to the next room, or sitting / bouncing: no walking
     } else if (eyes && (sx || sy)) {
       // analogue joystick: push further to walk faster
       const f = new THREE.Vector3();
@@ -153,7 +235,11 @@ export default function Character() {
       const to = new THREE.Vector2(wx - actor.pos[0], wz - actor.pos[1]);
       if (to.length() < 0.06) {
         actor.path.shift();
-        if (!actor.path.length) { actor.path = null; actor.target = null; }
+        if (!actor.path.length) {
+          actor.path = null; actor.target = null;
+          const then = actor.onArrive; actor.onArrive = null;
+          if (then) then();
+        }
       } else dir.copy(to);
     }
     let moved = 0;
@@ -166,29 +252,38 @@ export default function Character() {
       actor.pos = moveWithCollision(actor.pos, dir.x * step, dir.y * step, blockedNow);
       moved = Math.hypot(actor.pos[0] - before[0], actor.pos[1] - before[1]);
       actor.facing = lerpAngle(actor.facing, Math.atan2(dir.x, dir.y), Math.min(1, dt * 12));
-      if (moved < step * 0.05 && actor.path) { actor.path = null; actor.target = null; } // stuck: give up
+      if (moved < step * 0.05 && actor.path) {
+        // stuck: give up (but if we're nearly there, still do what we came for)
+        const end = actor.path[actor.path.length - 1];
+        const then = Math.hypot(end[0] - actor.pos[0], end[1] - actor.pos[1]) < 0.6 ? actor.onArrive : null;
+        actor.path = null; actor.target = null; actor.onArrive = null;
+        if (then) then();
+      }
     }
     actor.moving = moved > 0.0005;
-    if (eyes) actor.facing = actor.look.yaw; // the body turns with your head
+    if (eyes && actor.eyesReady) actor.facing = actor.look.yaw; // the body turns with your head
 
     // walked into a doorway → next room (or a "locked" note)
-    const door = doorAt(useGame.getState().currentRoom, actor.pos);
+    const door = script ? null : doorAt(useGame.getState().currentRoom, actor.pos);
     if (door) stepIntoDoor(door); else clearLockedNotice();
 
     // 3. jump: short crouch, then launch; squash on landing
-    if (actor.jumpQueued) {
+    if (actor.jumpQueued && !script) {
       actor.jumpQueued = false;
       if (actor.grounded && a.crouchT <= 0) a.crouchT = 0.09;
     }
     let launch = false;
     if (a.crouchT > 0) { a.crouchT -= dt; if (a.crouchT <= 0) launch = true; }
-    const j = stepJump(actor, dt, launch);
-    actor.y = j.y; actor.vy = j.vy; actor.grounded = j.grounded;
-    if (j.landed) a.land = 1;
+    if (!script) {
+      const j = stepJump(actor, dt, launch);
+      actor.y = j.y; actor.vy = j.vy; actor.grounded = j.grounded;
+      if (j.landed) a.land = 1;
+    }
     a.land = Math.max(0, a.land - dt / 0.16);
     const crouchTarget = a.crouchT > 0 ? 1 : 0;
     a.crouch += (crouchTarget - a.crouch) * Math.min(1, dt * 30);
-    const airTarget = actor.grounded ? 0 : 1;
+    const airTarget = script ? (script.inAir ? 1 : 0) : actor.grounded ? 0 : 1;
+    a.sit += ((script?.stage === 'sitting' ? 1 : 0) - a.sit) * Math.min(1, dt * 12);
     a.air += (airTarget - a.air) * Math.min(1, dt * 14);
 
     // 4. gait
@@ -213,6 +308,7 @@ export default function Character() {
     B.chest.rotation.x = breathe * 0.02 * (1 - w);
     B.head.rotation.z = Math.sin(t * 0.7) * 0.035 * (1 - w);
     B.head.rotation.x = -squash * 0.12 + a.air * -0.1;
+    B.spine.rotation.x -= a.sit * 0.12;
 
     for (const [side, s, sw] of [['L', 1, sL], ['R', -1, sR]]) {
       // legs: swing, lift the knee on the forward swing; tuck in the air; bend on crouch/land
@@ -222,6 +318,13 @@ export default function Character() {
       B[`upperArm_${side}`].rotation.x = sw * 0.5 * w + breathe * 0.03 * (1 - w) + squash * 0.35;
       B[`upperArm_${side}`].rotation.z = s * (a.air * 0.85 + 0.02 * breathe * (1 - w));
       B[`lowerArm_${side}`].rotation.x = -0.3 * w - a.air * 0.3;
+      if (a.sit > 0.001) {
+        // sitting: thighs forward, shins down, hands in the lap
+        B[`thigh_${side}`].rotation.x += (-1.5 - B[`thigh_${side}`].rotation.x) * a.sit;
+        B[`shin_${side}`].rotation.x += (1.45 + Math.sin(t * 2.2 + (side === 'L' ? 0 : 1.6)) * 0.12 - B[`shin_${side}`].rotation.x) * a.sit;
+        B[`upperArm_${side}`].rotation.x += (0.45 - B[`upperArm_${side}`].rotation.x) * a.sit;
+        B[`lowerArm_${side}`].rotation.x += (-0.5 - B[`lowerArm_${side}`].rotation.x) * a.sit;
+      }
     }
 
     // blink
@@ -278,8 +381,10 @@ export function EyesCamera() {
   useEffect(() => {
     from.current = { pos: camera.position.clone(), quat: camera.quaternion.clone(), fov: camera.fov };
     blend.current = 0;
-    actor.look.yaw = startingYaw();
+    // sitting: look where you're facing (at the TV, say); otherwise into the room
+    actor.look.yaw = actor.script?.stage === 'sitting' ? actor.facing : startingYaw();
     actor.look.pitch = -0.08;
+    actor.eyesReady = true;
     const el = gl.domElement;
     let drag = null;
     const down = (e) => { if (!drag) drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; };
@@ -305,6 +410,7 @@ export function EyesCamera() {
       window.removeEventListener('pointercancel', up);
       el.style.cursor = '';
       actor.stick = [0, 0];
+      actor.eyesReady = false;
       // hand the diorama camera back exactly where it was
       camera.position.copy(from.current.pos);
       camera.quaternion.copy(from.current.quat);
@@ -313,12 +419,17 @@ export function EyesCamera() {
     };
   }, [camera, gl]);
 
+  const eyeY = useRef(null);
   useFrame((_, rawDt) => {
     if (!from.current) return;
     blend.current = Math.min(1, blend.current + rawDt / EYES.enterSeconds);
     const k = smoothstep(blend.current);
     const { yaw, pitch } = actor.look;
-    tmp.eye.set(actor.pos[0], EYES.height + actor.y + actor.bob * 0.6, actor.pos[1]);
+    // seated eyes sit lower than standing ones
+    const sitting = actor.script?.stage === 'sitting';
+    const want = sitting ? actor.script.top + 0.62 : EYES.height + actor.y + actor.bob * 0.6;
+    eyeY.current = eyeY.current == null ? want : eyeY.current + (want - eyeY.current) * Math.min(1, rawDt * (sitting ? 8 : 30));
+    tmp.eye.set(actor.pos[0], eyeY.current, actor.pos[1]);
     tmp.at.set(tmp.eye.x + Math.sin(yaw) * Math.cos(pitch), tmp.eye.y + Math.sin(pitch), tmp.eye.z + Math.cos(yaw) * Math.cos(pitch));
     tmp.m.lookAt(tmp.eye, tmp.at, tmp.up);
     tmp.q.setFromRotationMatrix(tmp.m);
@@ -417,7 +528,8 @@ export function Pet() {
       ref.current.rotation.y = s.facing;
     }
     if (inner.current) {
-      const hop = s.moving ? Math.abs(Math.sin(s.phase)) * 0.035 : Math.max(0, Math.sin(clock.elapsedTime * 1.6)) * 0.012;
+      const excited = actor.script?.kind === 'bounce';
+      const hop = s.moving ? Math.abs(Math.sin(s.phase)) * 0.035 : excited ? Math.abs(Math.sin(clock.elapsedTime * 7)) * 0.07 : Math.max(0, Math.sin(clock.elapsedTime * 1.6)) * 0.012;
       inner.current.position.y = hop;
       inner.current.rotation.z = s.moving ? Math.sin(s.phase) * 0.06 : 0;
     }

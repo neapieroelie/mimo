@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { resolveAsset } from '../config/assetUrl.js';
 import { buildFixture, isProcedural, procName } from './fixtures.js';
+import { dress } from './dressing.js';
 
 function ghostify(root) {
   root.traverse((o) => {
@@ -18,7 +19,7 @@ function ghostify(root) {
 }
 
 /** Placeholder room basics built in code (see fixtures.js). */
-function ProcModel({ file, ghost, ...props }) {
+function ProcModel({ file, ghost, itemId: _unused, ...props }) {
   const obj = useMemo(() => {
     const root = buildFixture(procName(file));
     return ghost ? ghostify(root) : root;
@@ -51,8 +52,10 @@ export function useModel(file, { ghost = false, shadows = true } = {}) {
   }, [scene, ghost, shadows]);
 }
 
-function GLBModel({ file, ghost, ...props }) {
-  const obj = useModel(file, { ghost });
+function GLBModel({ file, ghost, itemId, ...props }) {
+  const model = useModel(file, { ghost });
+  // code-side extras on some team models (e.g. the bed's throw and quilting)
+  const obj = useMemo(() => (itemId ? dress(itemId, model, ghost) : model), [model, itemId, ghost]);
   return <primitive object={obj} {...props} />;
 }
 

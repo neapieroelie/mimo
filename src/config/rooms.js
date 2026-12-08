@@ -24,7 +24,7 @@ export const ROOMS = [
     // plus the team's bed, desk and plant (STARTING_ROOM in progression.js)
     basics: [B('nightstand', [1.4, 0.45]), B('wardrobe', [5.5, 0.5])],
     // the original room colours (Honey Butter planks, Oat Milk walls, Rose Milk trim)
-    theme: { floor: 'planks', floorColor: '#E4D3A5', floorLine: '#d8c493', backWall: '#F7F2EB', leftWall: '#efe6da', trim: '#D6B4B0', accent: '#D6B4B0' },
+    theme: { floor: 'planks', wall: 'dots', floorColor: '#E4D3A5', floorLine: '#d8c493', backWall: '#F7F2EB', leftWall: '#efe6da', trim: '#D6B4B0', accent: '#D6B4B0' },
   },
   {
     id: 'bathroom', name: 'Bathroom', level: 2,
@@ -33,7 +33,7 @@ export const ROOMS = [
       B('shower', [0.5, 0.5]), B('sink', [1.5, 0.5]), W('mirror', 'back', 1.5), B('toilet', [2.4, 0.45]),
       B('bathtub', [0.5, 3.0], 90), B('bathmat', [1.3, 3.0], 90),
     ],
-    theme: { floor: 'tiles', floorColor: '#F4F4F0', floorLine: '#CFD8DC', backWall: '#E3EAEE', leftWall: '#D7E0E5', trim: '#9AABB5', accent: '#B4C2CB' },
+    theme: { floor: 'tiles', wall: 'subway', floorColor: '#F4F4F0', floorLine: '#CFD8DC', backWall: '#E3EAEE', leftWall: '#D7E0E5', trim: '#9AABB5', accent: '#B4C2CB' },
   },
   {
     id: 'living_room', name: 'Living Room', level: 3,
@@ -42,7 +42,7 @@ export const ROOMS = [
       B('living_rug', [5.0, 2.6]), B('tv_stand', [5.0, 0.45]), B('sofa', [5.0, 3.65], 180), B('low_table', [5.0, 2.35]),
       B('armchair', [3.3, 2.5], 75), B('floor_lamp', [6.55, 0.5]),
     ],
-    theme: { floor: 'planks', floorColor: '#D9BC8C', floorLine: '#C7A673', backWall: '#F4EBD3', leftWall: '#EBDFC1', trim: '#C9B27A', accent: '#E4D3A5' },
+    theme: { floor: 'parquet', wall: 'panels', floorColor: '#D9BC8C', floorLine: '#C7A673', backWall: '#F4EBD3', leftWall: '#EBDFC1', trim: '#C9B27A', accent: '#E4D3A5' },
   },
   {
     id: 'kitchen', name: 'Kitchen', level: 4,
@@ -52,7 +52,7 @@ export const ROOMS = [
       B('counter', [0.5, 2.0], 90), W('kitchen_shelf', 'left', 2.0),
       B('dining_table', [2.1, 2.35]), B('dining_chair', [1.4, 2.35], 90), B('dining_chair', [2.8, 2.35], 270), B('dining_chair', [2.1, 3.05], 180),
     ],
-    theme: { floor: 'checker', floorColor: '#F6F1E7', floorLine: '#C9D1BC', backWall: '#E8ECE0', leftWall: '#DDE3D3', trim: '#96A385', accent: '#B6C1A8' },
+    theme: { floor: 'checker', wall: 'beadboard', floorColor: '#F6F1E7', floorLine: '#C9D1BC', backWall: '#E8ECE0', leftWall: '#DDE3D3', trim: '#96A385', accent: '#B6C1A8' },
   },
   {
     id: 'office', name: 'Office', level: 5,
@@ -61,7 +61,7 @@ export const ROOMS = [
       B('bookshelf', [0.5, 0.5]), B('office_desk', [1.95, 0.4]), B('office_chair', [1.95, 0.98], 180), B('bookshelf', [3.5, 0.5]),
       W('corkboard', 'left', 1.0), B('drawers', [3.55, 2.0], 270),
     ],
-    theme: { floor: 'planks', floorColor: '#BFA287', floorLine: '#A88A70', backWall: '#EEE9F0', leftWall: '#E3DCE6', trim: '#9F92A8', accent: '#C6BCCB' },
+    theme: { floor: 'planks', plank: 0.14, wall: 'stripes', floorColor: '#BFA287', floorLine: '#A88A70', backWall: '#EEE9F0', leftWall: '#E3DCE6', trim: '#9F92A8', accent: '#C6BCCB' },
   },
 ];
 

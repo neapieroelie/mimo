@@ -8,38 +8,13 @@ import { ROOM, EYES } from '../config/room.js';
 import { DOOR, OPEN_PLAN } from '../config/rooms.js';
 import { PLACEHOLDERS } from '../config/assets.js';
 import { Model } from './Model.jsx';
+import { floorTextures, wallMaterial } from './surfaces.js';
 
+/** The floor's colour texture (kept for the open-plan glimpse of the next room). */
 function floorTexture(theme, cols = ROOM.cols, rows = ROOM.rows) {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = theme.floorColor;
-  g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = theme.floorLine;
-  if (theme.floor === 'tiles') {
-    // small square tiles with grout (bathroom)
-    g.lineWidth = 4;
-    for (let i = 0; i <= 256; i += 64) {
-      g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke();
-      g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke();
-    }
-  } else if (theme.floor === 'checker') {
-    // checkerboard (kitchen)
-    g.fillStyle = theme.floorLine;
-    for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) if ((x + y) % 2) g.fillRect(x * 64, y * 64, 64, 64);
-  } else {
-    // staggered planks (the original floor)
-    g.lineWidth = 3;
-    for (let y = 0; y <= 256; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); }
-    [[0, 96], [64, 200], [128, 40], [192, 150]].forEach(([y, x]) => { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 64); g.stroke(); });
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(cols / 2, rows / 2);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
+  const { map, bump } = floorTextures(theme, cols, rows);
+  bump.dispose();
+  return map;
 }
 
 /**
@@ -47,7 +22,8 @@ function floorTexture(theme, cols = ROOM.cols, rows = ROOM.rows) {
  * (metres along the wall / height). Solid parts go full height; over a cut only the
  * bits below `bottom` and above `top` are built.
  */
-function WallRun({ wall, cols, rows, height, cuts, color, emissive, t }) {
+function WallRun({ wall, cols, rows, height, cuts, color, emissive, t, theme }) {
+  const material = wallMaterial(theme, color, emissive, wall === 'back' || wall === 'front' ? 'x' : 'z');
   const L = wall === 'back' || wall === 'front' ? cols : rows;
   const ext = wall === 'back' || wall === 'front' ? t : 0; // back/front walls cover the corners
   const pieces = [];
@@ -72,9 +48,8 @@ function WallRun({ wall, cols, rows, height, cuts, color, emissive, t }) {
     }[wall];
     const size = wall === 'back' || wall === 'front' ? [len, y1 - y0, t] : [t, y1 - y0, len];
     return (
-      <mesh key={i} position={pos} receiveShadow>
+      <mesh key={i} position={pos} receiveShadow material={material}>
         <boxGeometry args={size} />
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={emissive} roughness={1} />
       </mesh>
     );
   });
@@ -102,8 +77,8 @@ function Trim({ wall, cols, rows, color, height = 0.1, cuts = [] }) {
 export { floorTexture };
 
 export default function RoomShell({ closed = false, theme, doors = [] }) {
-  const tex = useMemo(() => floorTexture(theme, ROOM.cols, ROOM.rows), [theme, ROOM.cols, ROOM.rows]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => tex.dispose(), [tex]);
+  const tex = useMemo(() => floorTextures(theme, ROOM.cols, ROOM.rows), [theme, ROOM.cols, ROOM.rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { tex.map.dispose(); tex.bump.dispose(); }, [tex]);
   if (PLACEHOLDERS.roomShell.file) return <Model file={PLACEHOLDERS.roomShell.file} />;
   const { cols, rows, wallHeight: h } = ROOM;
   const t = 0.16; // wall thickness
@@ -132,11 +107,11 @@ export default function RoomShell({ closed = false, theme, doors = [] }) {
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.001, 0]} receiveShadow>
         <planeGeometry args={[cols, rows]} />
-        <meshStandardMaterial map={tex} roughness={0.85} />
+        <meshStandardMaterial map={tex.map} bumpMap={tex.bump} bumpScale={1.2} roughness={0.8} />
       </mesh>
       {walls.map((w) => (
         <group key={w.wall} name={`wall-${w.wall}`}>
-          <WallRun {...w} cols={cols} rows={rows} t={t} />
+          <WallRun {...w} cols={cols} rows={rows} t={t} theme={theme} />
           {w.height > 0.5
             ? <Trim wall={w.wall} cols={cols} rows={rows} color={theme.trim} cuts={w.cuts} />
             : <Trim wall={w.wall} cols={cols} rows={rows} color={theme.trim} cuts={w.cuts} height={0.02} />}

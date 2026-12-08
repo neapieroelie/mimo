@@ -71,6 +71,14 @@ npm run dev:all        # game on http://localhost:5173  +  AI proxy on :8787
     yours. Furniture and clutter belong to the room they’re in. The level-up receipt has a **Walk to the …**
     button for the new room. Clutter from a receipt lands in the room you’re in.
 
+14. **Use things.** Walk up to furniture and press **E** (a little “E · …” bubble shows what's in reach), tap it and
+    pick the action in its bar, or click it in the eyes view. The character walks over first.
+    **Jump on the bed**, **sit** on sofas, armchairs and chairs (move, Space or E to get up), switch **lamps** and the
+    **candle** on and off, **watch TV** (three little looping shows, *Next channel* in the bar), **play a record**,
+    turn on the **shower** or the **stove**, **run the taps**, **flush**, **splash about** in the bath, hug the bear,
+    pat the cat, water the plant. Bath bubbles, swaying plants and dust in the air move on their own.
+    On/off states are remembered on this device. What each item does: `src/config/interactions.js`.
+
 **Settings** (gear, top right) opens the settings receipt: continue, credits, quit to the start menu, and volume.
 **Prototype panel** (bottom-right chip, or Settings → Prototype tools): add points, jump to max level, spawn clutter,
 reset the save. Testing tools only, not part of the game.
@@ -118,7 +126,8 @@ mimo/
 │  ├─ game/logic/            ← pure gameplay rules (no UI): progression, placement, clutter, receipts, actors
 │  ├─ game/store.js          ← saved state + actions
 │  ├─ ai/                    ← client.js (talks to proxy) · demo.js (simulated AI)
-│  ├─ scene/                 ← 3D: RoomScene, RoomShell (placeholder), Model, transforms, thumbnails
+│  ├─ scene/                 ← 3D: RoomScene, RoomShell (placeholder), Model, transforms, thumbnails,
+│  │                            ItemFx + interact (using things), tvShows, surfaces (floors/walls), dressing (bed extras)
 │  ├─ ui/                    ← HUD, Journal, Catalogue, overlays, uiStore
 │  └─ styles/tokens.css      ← brand palette, type, radii (Angel: single source)
 ├─ tests/                    ← npm test

@@ -109,7 +109,7 @@ const BUILDERS = {
     [[-0.78, -0.3], [0.78, -0.3], [-0.78, 0.3], [0.78, 0.3]].forEach(([x, z]) => k.ball(0.05, C.honey, [x, 0, z], { metalness: 0.3, roughness: 0.4 }));
     k.box(1.86, 0.56, 0.86, C.porcelain, [0, 0.06, 0], { r: 0.13 });
     k.box(1.6, 0.02, 0.6, '#C8DDE6', [0, 0.6, 0], { r: 0.01, roughness: 0.2 });
-    [[-0.3, 0.1, 0.06], [-0.18, -0.12, 0.045], [0.35, 0.05, 0.055], [0.48, -0.15, 0.04], [0.1, 0.18, 0.035]].forEach(([x, z, r]) => k.ball(r, '#FFFFFF', [x, 0.59, z], { sy: 0.7 }));
+    // (the foam is animated: src/scene/ItemFx.jsx → BathFx)
     k.cyl(0.02, 0.02, 0.14, C.chrome, [-0.8, 0.6, -0.3], CHROME);
     k.box(0.12, 0.03, 0.03, C.chrome, [-0.75, 0.73, -0.3], CHROME);
   },

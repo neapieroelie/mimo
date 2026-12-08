@@ -1,6 +1,6 @@
-import { Suspense, useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, ContactShadows } from '@react-three/drei';
+import { OrbitControls, ContactShadows, Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { useGame } from '../game/store.js';
 import { useUI } from '../ui/uiStore.js';
@@ -19,6 +19,10 @@ import { doorwaysFor, doorsFor, roomObstacles } from '../game/logic/rooms.js';
 import Character, { Pet, WalkMarker, EyesCamera } from './Character.jsx';
 import { actor, walkTo } from './actorState.js';
 import { blockedSet, findPath } from '../game/logic/movement.js';
+import ItemFx from './ItemFx.jsx';
+import Ambience from './Ambience.jsx';
+import { interact, nearestUsable, useProps, isOn } from './interact.js';
+import { interactionFor, actionLabel } from '../config/interactions.js';
 
 const CLICK_SLOP = 6; // px of drag before a click counts as a camera move
 const setCursor = (c) => { document.body.style.cursor = c; };
@@ -51,6 +55,8 @@ export default function RoomScene() {
         <WalkFloor />
         <WalkMarker />
         <PlacementLayer />
+        <UseHint />
+        <Ambience eyes={eyes} />
       </Suspense>
       <ContactShadows key={currentRoom} position={[0, 0.004, 0]} scale={Math.max(ROOM.cols, ROOM.rows) + 1} blur={2.4} opacity={0.25} far={2} />
       {eyes ? <EyesCamera /> : (
@@ -115,31 +121,34 @@ function PlacedItems() {
   const moving = useUI((s) => (s.placement?.mode === 'move' ? s.placement.uid : null));
   const selected = useUI((s) => s.selectedUid);
   const condition = useCondition();
-  const lights = placed.filter((p) => furnitureById[p.itemId]?.light).slice(0, 6);
+  const toggled = useProps((s) => s.toggled);
   const hidden = new Set(moving ? [moving, ...placed.filter((p) => p.surfaceOf === moving).map((p) => p.uid)] : []);
+  // real lights are costly: only the first few lamps that are switched on cast light
+  const lit = new Set(placed.filter((p) => furnitureById[p.itemId]?.light && !hidden.has(p.uid) && isOn(p.uid, p.itemId, toggled)).slice(0, 6).map((p) => p.uid));
   return (
     <group>
       {placed.map((p) => (hidden.has(p.uid) ? null : (
-        <PlacedItem key={p.uid} p={p} placed={placed} selected={selected === p.uid} condition={condition.id} />
+        <PlacedItem key={p.uid} p={p} placed={placed} selected={selected === p.uid} condition={condition.id} castLight={lit.has(p.uid)} />
       )))}
-      {lights.map((p) => {
-        if (hidden.has(p.uid)) return null;
-        const t = placementTransform(p, placed);
-        const l = furnitureById[p.itemId].light;
-        return <pointLight key={`l-${p.uid}`} position={[t.position[0], t.position[1] + l.y, t.position[2]]} color={l.color} intensity={l.intensity ?? 1.4} distance={l.distance ?? 3.2} decay={2} />;
-      })}
     </group>
   );
 }
 
-function PlacedItem({ p, placed, selected, condition }) {
+function PlacedItem({ p, placed, selected, condition, castLight }) {
   const item = furnitureById[p.itemId];
+  const [root, setRoot] = useState(null);
   const t = placementTransform(p, placed);
   if (!t) return null;
+  const usable = !!interactionFor(p.itemId);
   const wilting = item.variants?.wilting && (condition === 'messy' || condition === 'very_messy');
   const file = wilting ? item.variants.wilting : item.file;
   const onClick = (e) => {
-    if (useUI.getState().placement || useUI.getState().view === 'eyes' || e.delta > CLICK_SLOP) return;
+    if (useUI.getState().placement || e.delta > CLICK_SLOP) return;
+    if (useUI.getState().view === 'eyes') {
+      // eyes view: clicking something uses it
+      if (usable) { e.stopPropagation(); interact(p.uid); }
+      return;
+    }
     e.stopPropagation();
     useUI.getState().select(p.uid);
   };
@@ -147,11 +156,15 @@ function PlacedItem({ p, placed, selected, condition }) {
     <group position={t.position} rotation-y={t.rotY}>
       <group
         onClick={onClick}
-        onPointerOver={(e) => { if (!useUI.getState().placement && useUI.getState().view !== 'eyes') { e.stopPropagation(); setCursor('pointer'); } }}
-        onPointerOut={() => setCursor('auto')}
+        onDoubleClick={(e) => { if (usable && !useUI.getState().placement) { e.stopPropagation(); interact(p.uid); } }}
+        onPointerOver={(e) => { if (!useUI.getState().placement && (useUI.getState().view !== 'eyes' || usable)) { e.stopPropagation(); setCursor('pointer'); } }}
+        onPointerOut={() => setCursor(useUI.getState().view === 'eyes' ? '' : 'auto')}
       >
-        <Model file={file} />
+        <group ref={setRoot}>
+          <Model file={file} itemId={p.itemId} />
+        </group>
       </group>
+      <ItemFx p={p} root={root} castLight={castLight} />
       {selected && <FootprintTile item={item} layer={p.layer} color="#C6BCCB" />}
     </group>
   );
@@ -336,5 +349,39 @@ function GridOverlay() {
       <lineSegments geometry={fine} raycast={() => null}><lineBasicMaterial color="#75695C" transparent opacity={0.09} /></lineSegments>
       <lineSegments geometry={metre} raycast={() => null}><lineBasicMaterial color="#75695C" transparent opacity={0.22} /></lineSegments>
     </group>
+  );
+}
+
+/* ── "E · Jump on the bed": what you can use from where you stand ── */
+function UseHint() {
+  const placed = useGame((s) => s.placed);
+  const blocked = useUI((s) => !!(s.placement || s.menu || s.panel || s.levelUps.length));
+  const toggled = useProps((s) => s.toggled);
+  const [near, setNear] = useState(null);
+  const tick = useRef(0);
+  useFrame((_, dt) => {
+    tick.current += dt;
+    if (tick.current < 0.2) return;
+    tick.current = 0;
+    const sitting = actor.script && actor.script.stage === 'sitting' ? actor.script.uid : null;
+    const busy = actor.script && !sitting;
+    const p = busy || actor.path ? null : sitting ? placed.find((x) => x.uid === sitting) : nearestUsable(placed);
+    const key = p ? `${p.uid}|${sitting ? 'up' : ''}` : null;
+    if (key !== near?.key) setNear(p ? { key, uid: p.uid, standUp: !!sitting } : null);
+  });
+  if (!near || blocked) return null;
+  const p = placed.find((x) => x.uid === near.uid);
+  if (!p) return null;
+  const def = interactionFor(p.itemId);
+  const t = placementTransform(p, placed);
+  const h = itemShape(p.itemId).h;
+  const label = near.standUp ? 'Stand up' : actionLabel(def, isOn(p.uid, p.itemId, toggled));
+  const y = p.layer === 'wall' ? t.position[1] + 0.25 : t.position[1] + Math.min(h, 1.9) + 0.28;
+  return (
+    <Html position={[t.position[0], y, t.position[2]]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'auto' }}>
+      <button className="use-hint" onClick={() => interact(p.uid)}>
+        <kbd>E</kbd> {label}
+      </button>
+    </Html>
   );
 }

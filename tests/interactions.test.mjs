@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { INTERACTIONS, actionLabel, interactionFor } from '../src/config/interactions.js';
+import { furnitureById } from '../src/config/assets.js';
+import { itemShape } from '../src/game/logic/shapes.js';
+
+const FX = ['tv', 'light', 'music', 'shower', 'stove', 'bath', 'tap', 'flush', 'boop'];
+
+test('every interaction belongs to a real catalogue item', () => {
+  for (const id of Object.keys(INTERACTIONS)) assert.ok(furnitureById[id], `${id} is not in the catalogue`);
+});
+
+test('interactions are complete for their kind', () => {
+  for (const [id, d] of Object.entries(INTERACTIONS)) {
+    assert.ok(['bounce', 'sit', 'toggle', 'pulse'].includes(d.kind), `${id}: kind`);
+    if (d.kind === 'toggle') assert.equal(d.label.length, 2, `${id}: needs on + off labels`);
+    else assert.equal(typeof d.label, 'string', `${id}: label`);
+    if (d.kind === 'toggle' || d.kind === 'pulse') assert.ok(FX.includes(d.fx), `${id}: unknown fx ${d.fx}`);
+    if (d.fx === 'light') assert.ok(furnitureById[id].light, `${id}: a lamp needs a light in assets.js`);
+  }
+});
+
+test('seats and bounce spots sit on the item, below its top', () => {
+  for (const [id, d] of Object.entries(INTERACTIONS)) {
+    if (d.kind !== 'sit' && d.kind !== 'bounce') continue;
+    const s = itemShape(id);
+    const spots = d.kind === 'sit' ? d.seats : [d.spot];
+    for (const [x, z] of spots) {
+      assert.ok(Math.abs(x - s.ox) <= s.w / 2 && Math.abs(z - s.oz) <= s.d / 2, `${id}: spot [${x}, ${z}] is off the item`);
+    }
+    assert.ok(d.top > 0.2 && d.top < s.h, `${id}: top ${d.top} vs height ${s.h}`);
+  }
+});
+
+test('the button says what will happen next', () => {
+  const tv = interactionFor('set03_tv');
+  assert.equal(actionLabel(tv, false), 'Watch TV');
+  assert.equal(actionLabel(tv, true), 'Turn off the TV');
+  assert.equal(actionLabel(interactionFor('set02_fluffy_bed'), false), 'Jump on the bed');
+  assert.equal(interactionFor('set02_desk'), null);
+});

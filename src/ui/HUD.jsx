@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Sparkles, RotateCw, RotateCcw, Move, PackageOpen, Check, X, Leaf, ChevronsUp, Eye } from 'lucide-react';
+import { Sparkles, RotateCw, RotateCcw, Move, PackageOpen, Check, X, Leaf, ChevronsUp, Eye, Hand, Tv } from 'lucide-react';
 import { queueJump, actor } from '../scene/actorState.js';
 import { Logo, ICONS } from './brand/Brand.jsx';
 import { useGame } from '../game/store.js';
@@ -13,6 +13,8 @@ import { roomById, ROOMS, HOUSE } from '../config/rooms.js';
 import { houseRect, sharedWall } from '../game/logic/rooms.js';
 import { headTo } from '../scene/travel.js';
 import { doorwaysFor } from '../game/logic/rooms.js';
+import { interact, useProps, isOn } from '../scene/interact.js';
+import { interactionFor, actionLabel } from '../config/interactions.js';
 
 export default function HUD() {
   const lifetime = useGame((s) => s.lifetimePoints);
@@ -96,7 +98,7 @@ export default function HUD() {
             <button className="jump-hud" onPointerDown={(e) => { e.preventDefault(); queueJump(); }} onKeyDown={(e) => { if (e.key === 'Enter') queueJump(); }} aria-label="Jump" title="Jump (Space)">
               <span className="disc"><ChevronsUp size={30} aria-hidden /></span><span>jump</span>
             </button>
-            <p className="move-hint">Tap the floor to walk<span className="kbd-only"> · WASD / arrows · Space to jump · V for eyes view</span></p>
+            <p className="move-hint">Tap the floor to walk<span className="kbd-only"> · WASD / arrows · Space to jump · E to use things · V for eyes view</span></p>
           </div>
         </>
       )}
@@ -126,7 +128,7 @@ function EyesOverlay() {
   return (
     <div className="hud eyes-overlay">
       <p className="eyes-hint" role="status">
-        <span className="kbd-only">Drag to look · WASD to walk · ← → to turn · Space to jump · V or Esc to leave</span>
+        <span className="kbd-only">Drag to look · WASD to walk · ← → to turn · Space to jump · click or E to use things · V or Esc to leave</span>
         <span className="touch-only">Drag to look · stick to walk · tap the floor to go there</span>
       </p>
       <p className="eyes-room"><span className="room-dot" style={{ background: room.theme.accent }} aria-hidden />{room.name}</p>
@@ -297,8 +299,16 @@ function PlacementBar() {
 function SelectionBar() {
   const uid = useUI((s) => s.selectedUid);
   const p = useGame((s) => s.placed.find((x) => x.uid === uid));
+  const toggled = useProps((s) => s.toggled);
   if (!p) return null;
   const item = furnitureById[p.itemId];
+  const def = interactionFor(p.itemId);
+  const on = def && isOn(p.uid, p.itemId, toggled);
+  const use = () => {
+    interact(p.uid);
+    // walking off to sit or bounce: put the bar away
+    if (def.kind === 'bounce' || def.kind === 'sit') useUI.getState().select(null);
+  };
   const rotate = () => {
     const s = useGame.getState();
     const now = worldOf(p, s.placed);
@@ -318,6 +328,9 @@ function SelectionBar() {
   return (
     <div className="toolbar" role="toolbar" aria-label={`${item.name} options`}>
       <span className="title">{item.name}</span>
+      {def && <button className="btn btn-sm btn-rose" onClick={use}><Hand size={16} /> {actionLabel(def, on)}</button>}
+      {def?.channels && on && <button className="btn btn-sm" onClick={() => interact(p.uid, { action: 'channel' })}><Tv size={16} /> Next channel</button>}
+      {def && <span className="toolbar-sep" />}
       <button className="btn btn-sm" onClick={move}><Move size={16} /> Move</button>
       {item.kind !== 'wall' && <button className="btn btn-sm" onClick={rotate}><RotateCw size={16} /> Rotate 45°</button>}
       <button className="btn btn-sm" onClick={store}><PackageOpen size={16} /> Put away</button>
