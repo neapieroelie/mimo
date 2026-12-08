@@ -50,26 +50,50 @@ async function useQuota(authHeader) {
     : { status: 429, error: `You’ve used today’s ${player} AI checks. They come back tomorrow; demo mode still works.` };
 }
 
-async function callClaude({ system, content, tool, maxTokens = 2000 }) {
+/** JSON-schema format for structured outputs: every object closed (additionalProperties: false). */
+function closed(schema) {
+  if (!schema || typeof schema !== 'object') return schema;
+  const out = Array.isArray(schema) ? schema.map(closed) : { ...schema };
+  if (out.type === 'object') {
+    out.additionalProperties = false;
+    out.properties = Object.fromEntries(Object.entries(out.properties || {}).map(([k, v]) => [k, closed(v)]));
+  }
+  if (out.items) out.items = closed(out.items);
+  return out;
+}
+
+async function post(body) {
   const r = await fetch(API(), {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': KEY(), 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({
-      model: MODEL(),
-      max_tokens: maxTokens,
-      system,
-      tools: [tool],
-      tool_choice: { type: 'tool', name: tool.name },
-      messages: [{ role: 'user', content }],
-    }),
+    body: JSON.stringify(body),
   });
   if (!r.ok) {
     const text = await r.text().catch(() => '');
     const err = new Error(`AI provider error ${r.status}`);
+    err.status = r.status;
     err.detail = text.slice(0, 300);
     throw err;
   }
-  const data = await r.json();
+  return r.json();
+}
+
+/**
+ * Ask Claude for a result in a fixed shape (the tool's input_schema).
+ * Uses structured outputs (JSON schema); newer models don't accept a forced
+ * tool_choice. Falls back to offering the tool if structured outputs are refused.
+ */
+async function callClaude({ system, content, tool, maxTokens = 2000 }) {
+  const base = { model: MODEL(), max_tokens: maxTokens, system, messages: [{ role: 'user', content }] };
+  try {
+    const data = await post({ ...base, output_config: { format: { type: 'json_schema', schema: closed(tool.input_schema) } } });
+    const text = data.content?.filter((b) => b.type === 'text').map((b) => b.text).join('') || '';
+    return JSON.parse(text);
+  } catch (e) {
+    if (e.status !== 400) throw e;
+    console.warn('[ai] structured output refused, trying the tool instead:', e.detail);
+  }
+  const data = await post({ ...base, system: `${system}\n\nAlways answer by calling the ${tool.name} tool.`, tools: [tool], tool_choice: { type: 'auto' } });
   const block = data.content?.find((b) => b.type === 'tool_use');
   if (!block) throw new Error('AI returned no structured result');
   return block.input;
@@ -129,6 +153,8 @@ export async function assess(body, authHeader) {
       maxTokens: 3000,
       content: [{ type: 'text', text: JSON.stringify({ today: new Date().toISOString().slice(0, 10), purchase, profile, history: (history || []).slice(0, 60) }) }],
     });
+    // structured outputs don't promise the capitalisation of enum values
+    json.items = (json.items || []).map((i) => ({ ...i, verdict: String(i.verdict || '').toLowerCase() }));
     return { status: 200, json };
   } catch (e) {
     console.error('[assess]', e.message, e.detail || '');
