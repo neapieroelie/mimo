@@ -175,7 +175,7 @@ The floor cell in front of each door is kept clear: furniture and floor decor ca
 
 ## 7. Hosting
 
-**Live site: Vercel + Supabase.** Step-by-step in **[docs/DEPLOY.md](docs/DEPLOY.md)**: Vercel serves the game and
+**Live site: https://playmimo.vercel.app** (Vercel + Supabase). Step-by-step in **[docs/DEPLOY.md](docs/DEPLOY.md)**: Vercel serves the game and
 runs the AI as server functions (`api/ai/*.js`), Supabase keeps each player’s save and counts daily AI use.
 Players start as a guest with a cloud save and can add their email (a sign-in link, no password) under
 **Settings → Your save** to keep it across devices.

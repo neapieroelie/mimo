@@ -1,6 +1,6 @@
 # Putting Mimo online (GitHub → Vercel, saves in Supabase)
 
-**Current setup (Dec 2026):** GitHub `neapieroelie/mimo` (private) → Vercel project `mimo` (team “Nea's projects”,
+**Live at https://playmimo.vercel.app** · **Current setup (Dec 2026):** GitHub `neapieroelie/mimo` (private) → Vercel project `mimo` (team “Nea's projects”,
 deploys on every push to `main`) · Supabase project `mimo` (ref `vtisicrfrquesewyehum`, Canada Central),
 migration applied. The steps below are how it was done, for redoing it or for a teammate's copy.
 
@@ -20,8 +20,7 @@ migration applied. The steps below are how it was done, for redoing it or for a 
 1. Create a project at supabase.com (the free plan is enough). Region: closest to your players.
 2. **SQL editor** → run `supabase/migrations/001_mimo_saves_and_ai_limits.sql`.
 3. **Authentication → Sign In / Providers**: turn on **Allow anonymous sign-ins**. Email is on by default.
-4. **Authentication → URL Configuration**: set **Site URL** to your Vercel address (e.g.
-   `https://mimo-xyz.vercel.app`) and add it under **Redirect URLs** (also `http://localhost:5173` for local work).
+4. **Authentication → URL Configuration**: set **Site URL** to your Vercel address (`https://playmimo.vercel.app`) and add it under **Redirect URLs** (also `http://localhost:5173` for local work).
    Email links come back here.
 5. **Project Settings → API** (or **API Keys**): copy the **Project URL** and the **anon / publishable** key.
    That's all Mimo needs: the AI functions count use with each player's own sign-in, so the all-access
