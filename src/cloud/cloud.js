@@ -41,6 +41,9 @@ async function pushNow() {
   clearTimeout(timer);
   timer = null;
   if (!supabase || !userId) return;
+  // A brand-new player has nothing stored until the game state first changes:
+  // setState on the persisted store writes the save to localStorage.
+  if (!localSave()) useGame.setState({});
   const data = localSave();
   if (!data) return;
   const updatedAt = new Date().toISOString();
