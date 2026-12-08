@@ -26,6 +26,12 @@ const CH = (p) => `${BASE}assets/characters/${p}`;
 
 export const FURNITURE_SETS = {
   basics: { id: 'basics', name: 'Room basics', placeholder: true },
+  plant_corner: { id: 'plant_corner', name: 'Plant Corner', placeholder: true },
+  cozy_bedroom: { id: 'cozy_bedroom', name: 'Cozy Bedroom', placeholder: true },
+  spa_day: { id: 'spa_day', name: 'Spa Day', placeholder: true },
+  lounge: { id: 'lounge', name: 'Lounge', placeholder: true },
+  kitchen_corner: { id: 'kitchen_corner', name: 'Kitchen Corner', placeholder: true },
+  study_nook: { id: 'study_nook', name: 'Study Nook', placeholder: true },
   set01: { id: 'set01', name: 'Set 1', placeholderName: true },
   set02: { id: 'set02', name: 'Set 2', placeholderName: true },
   set03: { id: 'set03', name: 'Set 3', placeholderName: true },
@@ -104,6 +110,60 @@ export const FURNITURE = [
   { id: 'set03_record_player', name: 'Record Player', set: 'set03', file: F('set03/set03_record_player_1x1.glb'), kind: 'decor', footprint: [1, 1] },
   { id: 'set03_tripod_side_table', name: 'Tripod Side Table', set: 'set03', file: F('set03/set03_tripod_side_table_1x1.glb'), kind: 'floor', footprint: [1, 1], surface: { height: 0.5, z: 0 } },
   { id: 'set03_tv', name: 'TV', set: 'set03', file: F('set03/set03_tv_1x1.glb'), kind: 'decor', footprint: [1, 1] },
+  // ── The Mimo collection ────────────────────────────────
+  // ⚠️ PLACEHOLDERS built in code (src/scene/collection.js) so there's more to
+  // discover while the team models the real pieces. Collections, rooms and the
+  // one-liners: src/config/catalogue.js. Which level unlocks each: progression.js.
+  ...[
+    // plant corner
+    ['monstera', 'Monstera', 'plant_corner', 'living_room', 'floor', { plant: true }],
+    ['fiddle_leaf', 'Fiddle-leaf Fig', 'plant_corner', 'office', 'floor', { plant: true }],
+    ['snake_plant', 'Snake Plant', 'plant_corner', 'bedroom', 'floor', { plant: true }],
+    ['cactus', 'Tall Cactus', 'plant_corner', 'office', 'floor', { plant: true }],
+    ['orchid', 'Orchid', 'plant_corner', 'bathroom', 'decor', { plant: true }],
+    ['tulips', 'Tulip Vase', 'plant_corner', 'living_room', 'decor', { plant: true }],
+    ['succulents', 'Succulent Trio', 'plant_corner', 'bedroom', 'decor', { plant: true }],
+    ['hanging_pothos', 'Hanging Pothos', 'plant_corner', 'kitchen', 'wall', { plant: true, wallHeight: 2.1 }],
+    ['herbs', 'Herb Pots', 'plant_corner', 'kitchen', 'decor', { plant: true }],
+    ['eucalyptus', 'Eucalyptus Vase', 'plant_corner', 'bathroom', 'decor', { plant: true }],
+    // cozy bedroom
+    ['dresser', 'Dresser', 'cozy_bedroom', 'bedroom', 'floor', { surface: { height: 0.83, z: 0 } }],
+    ['bed_bench', 'Bed Bench', 'cozy_bedroom', 'bedroom', 'floor', { seat: true }],
+    ['floor_mirror', 'Floor Mirror', 'cozy_bedroom', 'bedroom', 'floor'],
+    ['laundry_basket', 'Laundry Basket', 'cozy_bedroom', 'bedroom', 'floor'],
+    ['vanity', 'Vanity', 'cozy_bedroom', 'bedroom', 'floor', { surface: { height: 0.75, z: 0.08 } }],
+    ['clothes_rack', 'Clothes Rack', 'cozy_bedroom', 'bedroom', 'floor'],
+    ['table_lamp', 'Table Lamp', 'cozy_bedroom', 'bedroom', 'decor', { light: { y: 0.33, color: '#ffe2b8', intensity: 0.8, distance: 2.2 } }],
+    ['alarm_clock', 'Alarm Clock', 'cozy_bedroom', 'bedroom', 'decor'],
+    // spa day
+    ['towel_ladder', 'Towel Ladder', 'spa_day', 'bathroom', 'floor'],
+    ['wall_cabinet', 'Mirror Cabinet', 'spa_day', 'bathroom', 'wall', { wallHeight: 1.85 }],
+    ['hamper', 'Wicker Hamper', 'spa_day', 'bathroom', 'floor'],
+    ['bath_stool', 'Towel Stool', 'spa_day', 'bathroom', 'floor'],
+    ['round_mirror', 'Round Mirror', 'spa_day', 'bathroom', 'wall', { wallHeight: 1.75 }],
+    // lounge
+    ['bean_bag', 'Bean Bag', 'lounge', 'living_room', 'floor', { seat: true }],
+    ['pouf', 'Knit Pouf', 'lounge', 'living_room', 'floor'],
+    ['arc_lamp', 'Arc Lamp', 'lounge', 'living_room', 'floor', { light: { y: 1.5, color: '#ffe2b8' } }],
+    ['low_bookcase', 'Low Bookcase', 'lounge', 'living_room', 'floor', { surface: { height: 0.62, z: 0 } }],
+    ['wall_shelf', 'Floating Shelf', 'lounge', 'living_room', 'wall', { wallHeight: 1.7 }],
+    ['art_arches', 'Arches Print', 'lounge', 'living_room', 'wall', { wallHeight: 1.95 }],
+    ['art_waves', 'Waves Print', 'lounge', 'living_room', 'wall', { wallHeight: 1.85 }],
+    ['side_table', 'Mushroom Table', 'lounge', 'living_room', 'floor', { surface: { height: 0.48, z: 0 } }],
+    // kitchen corner
+    ['bar_stool', 'Bar Stool', 'kitchen_corner', 'kitchen', 'floor'],
+    ['fruit_bowl', 'Fruit Bowl', 'kitchen_corner', 'kitchen', 'decor'],
+    ['kettle', 'Kettle', 'kitchen_corner', 'kitchen', 'decor'],
+    ['coffee_machine', 'Coffee Machine', 'kitchen_corner', 'kitchen', 'decor'],
+    ['wall_clock', 'Wall Clock', 'kitchen_corner', 'kitchen', 'wall', { wallHeight: 1.95 }],
+    // study nook
+    ['globe', 'Globe', 'study_nook', 'office', 'decor'],
+    ['desk_lamp', 'Desk Lamp', 'study_nook', 'office', 'decor', { light: { y: 0.35, color: '#ffe8c4', intensity: 0.7, distance: 1.8 } }],
+    ['string_lights', 'String Lights', 'study_nook', 'office', 'wall', { wallHeight: 2.2, light: { y: -0.25, color: '#ffd9a0', intensity: 0.6, distance: 2.4 } }],
+    ['photo_frames', 'Photo Frames', 'study_nook', 'office', 'decor'],
+  ].map(([name, label, set, room, kind, extra]) => ({
+    id: `mimo_${name}`, name: label, set, room, file: `proc:${name}`, kind, footprint: [1, 1], placeholder: true, ...extra,
+  })),
 ];
 
 /**

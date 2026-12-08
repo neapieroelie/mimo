@@ -30,50 +30,60 @@ export const LEVELS = [
   {
     level: 1,
     threshold: 0,
-    label: 'Starter essentials',
+    label: 'Starter essentials & Cozy Bedroom',
     room: 'bedroom',
-    unlocks: ['set02_fluffy_bed', 'set02_desk', 'set02_potted_plant'],
+    unlocks: [
+      'set02_fluffy_bed', 'set02_desk', 'set02_potted_plant',
+      'mimo_dresser', 'mimo_bed_bench', 'mimo_table_lamp', 'mimo_alarm_clock', 'mimo_snake_plant', 'mimo_succulents',
+    ],
     clothing: ['cloth_knit_sweater', 'cloth_wide_pants', 'cloth_round_shoes'],
   },
   {
     level: 2,
     threshold: 40,
-    label: 'Set 1',
+    label: 'Set 1 & Spa Day',
     room: 'bathroom',
     unlocks: [
       'set01_bean_couch', 'set01_checkered_rug', 'set01_flower_table',
       'set01_paper_ball_light', 'set01_wavy_frame',
+      'mimo_towel_ladder', 'mimo_wall_cabinet', 'mimo_hamper', 'mimo_bath_stool', 'mimo_round_mirror',
+      'mimo_orchid', 'mimo_eucalyptus', 'mimo_laundry_basket',
     ],
     clothing: ['cloth_tshirt', 'cloth_shorts'],
   },
   {
     level: 3,
     threshold: 100,
-    label: 'Set 2',
+    label: 'Set 2 & the Lounge',
     room: 'living_room',
     unlocks: [
       'set02_bear_plushie', 'set02_book_stack', 'set02_candle', 'set02_cat_figurine',
       'set02_cube_shelf', 'set02_headphones', 'set02_rabbit_chair', 'set02_round_rug',
+      'mimo_bean_bag', 'mimo_pouf', 'mimo_arc_lamp', 'mimo_low_bookcase', 'mimo_wall_shelf', 'mimo_art_arches',
+      'mimo_art_waves', 'mimo_side_table', 'mimo_monstera', 'mimo_tulips', 'mimo_floor_mirror',
     ],
     clothing: ['cloth_pajama_top', 'cloth_pajama_pants', 'cloth_slippers'],
   },
   {
     level: 4,
     threshold: 180,
-    label: 'Set 3',
+    label: 'Set 3 & Kitchen Corner',
     room: 'kitchen',
     unlocks: [
       'set03_book_stack', 'set03_coffee_table', 'set03_console_table', 'set03_glass_bulb_lamp',
       'set03_l_couch', 'set03_record_player', 'set03_tripod_side_table', 'set03_tv',
+      'mimo_bar_stool', 'mimo_fruit_bowl', 'mimo_kettle', 'mimo_coffee_machine', 'mimo_wall_clock',
+      'mimo_herbs', 'mimo_hanging_pothos', 'mimo_vanity',
     ],
     clothing: [],
   },
   {
     level: 5,
     threshold: 280,
-    label: 'The Office',
+    label: 'The Study Nook',
     room: 'office',
-    unlocks: [], // no Set 4 furniture yet (checklist E5)
+    // no team Set 4 yet (checklist E5): the Study Nook and the last plants
+    unlocks: ['mimo_globe', 'mimo_desk_lamp', 'mimo_string_lights', 'mimo_photo_frames', 'mimo_fiddle_leaf', 'mimo_cactus', 'mimo_clothes_rack'],
     clothing: [],
   },
   // Add more levels here as new sets arrive. After the last level the bar shows "Max level".

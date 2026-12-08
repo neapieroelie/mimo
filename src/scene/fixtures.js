@@ -6,62 +6,9 @@
 //
 // An item uses one with `file: 'proc:<name>'` in src/config/assets.js.
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-const C = {
-  porcelain: '#FFFDF8', oat: '#F7F2EB', linen: '#DED5C5', cocoa: '#75695C', dark: '#51483F',
-  rose: '#D6B4B0', honey: '#E4D3A5', sage: '#B6C1A8', mist: '#B4C2CB', lilac: '#C6BCCB',
-  chrome: '#C8CDD1', metal: '#8E8A86', wood: '#D2AE82', woodDark: '#A0805E', screen: '#353B42',
-};
-
-const mats = new Map();
-function mat(color, o = {}) {
-  const key = `${color}|${o.roughness}|${o.metalness}|${o.opacity}|${o.emissive}|${o.emissiveIntensity}`;
-  if (!mats.has(key)) {
-    mats.set(key, new THREE.MeshStandardMaterial({
-      color, roughness: o.roughness ?? 0.75, metalness: o.metalness ?? 0,
-      transparent: o.opacity != null, opacity: o.opacity ?? 1, depthWrite: o.opacity == null,
-      emissive: o.emissive ?? '#000000', emissiveIntensity: o.emissiveIntensity ?? 0,
-    }));
-  }
-  return mats.get(key);
-}
-const CHROME = { metalness: 0.6, roughness: 0.3 };
-
-const geos = new Map();
-const geo = (key, make) => { if (!geos.has(key)) geos.set(key, make()); return geos.get(key); };
-const rbox = (w, h, d, r) => geo(`b${w},${h},${d},${r}`, () => new RoundedBoxGeometry(w, h, d, 3, Math.max(0.001, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001))));
-const cylG = (rt, rb, h) => geo(`c${rt},${rb},${h}`, () => new THREE.CylinderGeometry(rt, rb, h, 28));
-const sphG = (r) => geo(`s${r}`, () => new THREE.SphereGeometry(r, 20, 14));
-
-/** Small builder: y is the BOTTOM of each part, so stacking reads naturally. */
-class Kit {
-  constructor() { this.g = new THREE.Group(); }
-  add(mesh) { mesh.castShadow = true; mesh.receiveShadow = true; this.g.add(mesh); return mesh; }
-  box(w, h, d, color, [x, y, z], o = {}) {
-    const m = this.add(new THREE.Mesh(rbox(w, h, d, o.r ?? 0.025), mat(color, o)));
-    m.position.set(x, y + h / 2, z);
-    if (o.ry) m.rotation.y = o.ry;
-    if (o.rz) m.rotation.z = o.rz;
-    if (o.rx) m.rotation.x = o.rx;
-    return m;
-  }
-  cyl(rt, rb, h, color, [x, y, z], o = {}) {
-    const m = this.add(new THREE.Mesh(cylG(rt, rb, h), mat(color, o)));
-    m.position.set(x, y + h / 2, z);
-    if (o.sz) m.scale.z = o.sz;
-    if (o.sx) m.scale.x = o.sx;
-    if (o.rx) m.rotation.x = o.rx;
-    if (o.rz) m.rotation.z = o.rz;
-    return m;
-  }
-  ball(r, color, [x, y, z], o = {}) {
-    const m = this.add(new THREE.Mesh(sphG(r), mat(color, o)));
-    m.position.set(x, y + r, z);
-    if (o.sy) m.scale.y = o.sy;
-    return m;
-  }
-}
+import { C, CHROME, Kit } from './kit.js';
+import { COLLECTION } from './collection.js';
 
 const BUILDERS = {
   /* ── Bathroom ─────────────────────────────────────── */
@@ -305,7 +252,7 @@ const templates = new Map();
 /** A fresh copy of a placeholder fixture (geometry and materials are shared). */
 export function buildFixture(name) {
   if (!templates.has(name)) {
-    const build = BUILDERS[name];
+    const build = BUILDERS[name] || COLLECTION[name];
     if (!build) throw new Error(`No placeholder builder "${name}"`);
     const k = new Kit();
     build(k);
@@ -317,4 +264,4 @@ export function buildFixture(name) {
 
 export const isProcedural = (file) => typeof file === 'string' && file.startsWith('proc:');
 export const procName = (file) => file.slice(5);
-export const FIXTURE_NAMES = Object.keys(BUILDERS);
+export const FIXTURE_NAMES = [...Object.keys(BUILDERS), ...Object.keys(COLLECTION)];

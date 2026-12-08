@@ -85,6 +85,14 @@ npm run dev:all        # game on http://localhost:5173  +  AI proxy on :8787
     pat the cat, water the plant. Bath bubbles, swaying plants and dust in the air move on their own.
     On/off states are remembered on this device. What each item does: `src/config/interactions.js`.
 
+**Catalogue** (**C**): tabs for Furniture, Plants, Decor, Walls & rugs, Clothing and Collections. Search, filter by
+room, browse by collection (with how much of it is in your home), or press **Surprise me**. A ✨ on a card means you
+can use it (sit, switch on, water…). **New** marks pieces from your latest level.
+**The Mimo collection**: 40 extra pieces built in code (`src/scene/collection.js`) in six themed collections:
+Plant Corner (monstera, fiddle-leaf fig, snake plant, cactus, orchid, tulips, succulents, hanging pothos, herbs,
+eucalyptus), Cozy Bedroom, Spa Day, Lounge, Kitchen Corner and Study Nook. They unlock across levels 1–5
+(`progression.js`); names, rooms and one-liners are in `src/config/catalogue.js`. Placeholders until the team models them.
+
 **Help**: the round **?** on the right edge (or the **?** key) opens an FAQ (how to play, moving, furniture,
 using things, eyes view, saving) and the full keyboard list. **J** opens the journal, **C** the catalogue.
 

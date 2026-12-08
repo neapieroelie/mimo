@@ -4,7 +4,7 @@ import { INTERACTIONS, actionLabel, interactionFor } from '../src/config/interac
 import { furnitureById } from '../src/config/assets.js';
 import { itemShape } from '../src/game/logic/shapes.js';
 
-const FX = ['tv', 'light', 'music', 'shower', 'stove', 'bath', 'tap', 'flush', 'boop'];
+const FX = ['tv', 'light', 'music', 'shower', 'stove', 'bath', 'tap', 'flush', 'boop', 'steam', 'spin'];
 
 test('every interaction belongs to a real catalogue item', () => {
   for (const id of Object.keys(INTERACTIONS)) assert.ok(furnitureById[id], `${id} is not in the catalogue`);

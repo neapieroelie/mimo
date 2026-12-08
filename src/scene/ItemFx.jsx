@@ -396,11 +396,51 @@ function BoopFx({ def, pulseAt, root }) {
     const age = pulseAt ? now() - pulseAt / 1000 : Infinity;
     if (age < 0 || age > 0.9) { if (root.scale.y !== 1) root.scale.set(1, 1, 1); return; }
     const k = age / 0.9;
-    const s = 1 + Math.sin(k * Math.PI * 3) * 0.16 * (1 - k);
+    const s = 1 + Math.sin(k * Math.PI * 3) * (def.soft ? 0.06 : 0.16) * (1 - k);
     root.scale.set(1 + (1 - s) * 0.5, s, 1 + (1 - s) * 0.5);
   });
   const name = { hearts: 'heart', drops: 'drop', sparkles: 'sparkle' }[def.particle] || 'heart';
   return <Burst at={[0, def.top, def.still ? 0.08 : 0]} name={name} startedAt={pulseAt} count={def.particle === 'drops' ? 7 : 5} life={1.3} up={def.particle === 'drops' ? -0.05 : 0.45} out={0.14} size={0.07} gravity={def.particle === 'drops' ? 0.25 : 0} />;
+}
+
+/* ── Kettle / coffee: a puff of steam ─────────────────── */
+function SteamFx({ def, pulseAt }) {
+  return (
+    <>
+      <Burst at={[0, def.top, def.front || 0]} name="puff" startedAt={pulseAt} count={6} life={2.2} up={0.55} out={0.06} size={0.18} />
+      <Burst at={[0, def.top + 0.05, def.front || 0]} name="heart" startedAt={pulseAt} count={2} life={1.6} up={0.5} out={0.1} size={0.06} />
+    </>
+  );
+}
+
+/* ── Globe: give it a spin ────────────────────────────── */
+function SpinFx({ def, pulseAt, root }) {
+  const spinner = useMemo(() => root?.getObjectByName('spinner'), [root]);
+  const base = useRef(0);
+  useFrame((_, dt) => {
+    if (!spinner) return;
+    const age = pulseAt ? now() - pulseAt / 1000 : Infinity;
+    const speed = age >= 0 && age < 3 ? 14 * Math.pow(1 - age / 3, 2) : 0;
+    base.current += speed * dt;
+    spinner.rotation.y = base.current;
+  });
+  return <Burst at={[0, def.top, 0]} name="sparkle" startedAt={pulseAt} count={4} life={1.2} up={0.25} out={0.16} size={0.05} />;
+}
+
+/* ── Wall clock: the hands show the real time ─────────── */
+function ClockFx({ root }) {
+  const hands = useMemo(() => ['hand_hour', 'hand_minute', 'hand_second'].map((n) => root?.getObjectByName(n)), [root]);
+  useFrame(() => {
+    const d = new Date();
+    const s = d.getSeconds() + d.getMilliseconds() / 1000;
+    const m = d.getMinutes() + s / 60;
+    const h = (d.getHours() % 12) + m / 60;
+    const [hh, mm, ss] = hands;
+    if (hh) hh.rotation.z = -(h / 12) * Math.PI * 2;
+    if (mm) mm.rotation.z = -(m / 60) * Math.PI * 2;
+    if (ss) ss.rotation.z = -(Math.floor(s) / 60) * Math.PI * 2;
+  });
+  return null;
 }
 
 /* ── Bed: squashes while you bounce on it ─────────────── */
@@ -425,7 +465,8 @@ function SwayFx({ p, root }) {
   return null;
 }
 
-const SWAYS = new Set(['set02_potted_plant']);
+const swaysFor = (itemId) => itemId === 'set02_potted_plant' || furnitureById[itemId]?.plant;
+const CLOCKS = new Set(['mimo_wall_clock']);
 
 /** The effects for one placed item (null if it has none). `root` = the model's group. */
 export default function ItemFx({ p, root, castLight }) {
@@ -434,18 +475,20 @@ export default function ItemFx({ p, root, castLight }) {
   const channel = useProps((s) => s.channel[p.uid] || 0);
   const pulseAt = useProps((s) => s.pulses[p.uid]);
   const on = isOn(p.uid, p.itemId, { [p.uid]: toggled });
-  const sway = SWAYS.has(p.itemId) && <SwayFx p={p} root={root} />;
-  if (!def) return sway || null;
+  const sway = swaysFor(p.itemId) && <SwayFx p={p} root={root} />;
+  const clock = CLOCKS.has(p.itemId) && <ClockFx root={root} />;
+  if (!def) return sway || clock || null;
   const props = { p, def, on, channel, pulseAt, root, castLight };
   const Fx = {
     tv: TvFx, light: LightFx, music: MusicFx, shower: ShowerFx, stove: StoveFx,
-    bath: BathFx, tap: TapFx, flush: FlushFx, boop: BoopFx,
+    bath: BathFx, tap: TapFx, flush: FlushFx, boop: BoopFx, steam: SteamFx, spin: SpinFx,
   }[def.fx];
   return (
     <>
       {def.kind === 'bounce' && <BounceFx p={p} root={root} />}
       {Fx && <Fx {...props} />}
       {sway}
+      {clock}
     </>
   );
 }

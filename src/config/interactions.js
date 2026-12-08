@@ -55,7 +55,30 @@ export const INTERACTIONS = {
   set02_cat_figurine: { kind: 'pulse', fx: 'boop', label: 'Pat the cat', top: 0.12, particle: 'hearts' },
   set02_potted_plant: { kind: 'pulse', fx: 'boop', label: 'Water the plant', top: 0.2, particle: 'drops' },
   basic_mirror: { kind: 'pulse', fx: 'boop', label: 'Fix your hair', top: -0.05, particle: 'sparkles', still: true },
+
+  // ── the Mimo collection ──
+  mimo_bed_bench: seats(0.46, [-0.25, 0], [0.25, 0]),
+  mimo_bean_bag: seats(0.4, [0, 0.08]),
+  mimo_pouf: seats(0.38, [0, 0]),
+  mimo_bar_stool: seats(0.68, [0, 0]),
+  mimo_table_lamp: lamp(),
+  mimo_arc_lamp: lamp(),
+  mimo_desk_lamp: lamp(),
+  mimo_string_lights: lamp(['Switch on the lights', 'Switch off the lights']),
+  mimo_kettle: { kind: 'pulse', fx: 'steam', label: 'Make some tea', top: 0.24 },
+  mimo_coffee_machine: { kind: 'pulse', fx: 'steam', label: 'Make a coffee', top: 0.12, front: 0.12 },
+  mimo_globe: { kind: 'pulse', fx: 'spin', label: 'Spin the globe', top: 0.35 },
+  mimo_alarm_clock: { kind: 'pulse', fx: 'boop', label: 'Snooze', top: 0.16, particle: 'sparkles' },
+  mimo_floor_mirror: { kind: 'pulse', fx: 'boop', label: 'Strike a pose', top: 1.2, particle: 'sparkles', still: true },
+  mimo_vanity: { kind: 'pulse', fx: 'boop', label: 'Get ready', top: 1.1, particle: 'sparkles', still: true },
 };
+
+// every plant can be watered (and sways a little on its own)
+const WATER_AT = {
+  mimo_monstera: 1.2, mimo_fiddle_leaf: 1.5, mimo_snake_plant: 0.9, mimo_cactus: 0.95, mimo_orchid: 0.45,
+  mimo_tulips: 0.45, mimo_succulents: 0.2, mimo_hanging_pothos: -0.15, mimo_herbs: 0.25, mimo_eucalyptus: 0.6,
+};
+for (const [id, top] of Object.entries(WATER_AT)) INTERACTIONS[id] = { kind: 'pulse', fx: 'boop', label: 'Water the plant', top, particle: 'drops', soft: true };
 
 /** How close (m) you need to be for E to use something. */
 export const REACH = 1.25;
