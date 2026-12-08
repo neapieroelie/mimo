@@ -1,5 +1,9 @@
 # Putting Mimo online (GitHub → Vercel, saves in Supabase)
 
+**Current setup (Dec 2026):** GitHub `neapieroelie/mimo` (private) → Vercel project `mimo` (team “Nea's projects”,
+deploys on every push to `main`) · Supabase project `mimo` (ref `vtisicrfrquesewyehum`, Canada Central),
+migration applied. The steps below are how it was done, for redoing it or for a teammate's copy.
+
 **What runs where**
 
 - **Vercel** hosts the game (the `vite build` output) and runs the AI as server functions (`api/ai/*.js`,
@@ -59,6 +63,9 @@ there (so the daily limits always apply). Without them, the game shows demo mode
 - Supabase free plan: 500 MB database, 50,000 monthly active users. A save is a few KB.
 - Vercel Hobby: free for personal, non-commercial projects. A team project for school is fine; if Mimo ever
   becomes commercial it needs a Pro plan.
+- Known gap: anyone signed in (a guest counts) could spend the shared daily AI allowance by calling the
+  counter directly. It can't raise the bill (the caps hold), only use up the day's AI for others. If that
+  happens, turn on CAPTCHA for sign-ins in Supabase.
 - Anthropic: pay per use. Each receipt read or assessment is one call. The daily limits cap it:
   20 per player and 300 overall per day by default. Set a monthly spend limit in the Anthropic console too.
 
