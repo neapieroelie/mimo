@@ -161,3 +161,13 @@ test('demo rules: values in your own words count too', async () => {
   const r = await demoAssess({ purchase: { items: [{ id: 'p', name: 'Pokémon tin', category: 'hobbies', reflection: 'for my binder' }] }, history: [], profile: { values: ['My Pokémon collection is my happy place'], workingOn: [], notes: [] } });
   assert.equal(r.items[0].verdict, 'intentional');
 });
+
+// ── music: Spotify links ─────────────────────────────────
+import { spotifyUri } from '../src/audio/spotifyLink.js';
+test('spotifyUri understands share links and URIs', () => {
+  assert.equal(spotifyUri('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc'), 'spotify:playlist:37i9dQZF1DXcBWIGoYBM5M');
+  assert.equal(spotifyUri('https://open.spotify.com/intl-fr/album/4aawyAB9vmqN3uQ7FjRGTy'), 'spotify:album:4aawyAB9vmqN3uQ7FjRGTy');
+  assert.equal(spotifyUri('spotify:track:11dFghVXANMlKmJXsNCbNl'), 'spotify:track:11dFghVXANMlKmJXsNCbNl');
+  assert.equal(spotifyUri('https://youtube.com/watch?v=x'), null);
+  assert.equal(spotifyUri(''), null);
+});

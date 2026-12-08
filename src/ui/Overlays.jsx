@@ -1,5 +1,6 @@
 // Level-up celebration, toasts and the prototype/testing panel.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { sfx } from '../audio/engine.js';
 import { X, Sparkles, RotateCcw, Plus, Package, DoorOpen } from 'lucide-react';
 import { roomById } from '../config/rooms.js';
 import { basicsFor } from '../game/logic/progression.js';
@@ -19,7 +20,9 @@ export function LevelUp() {
   const confetti = useMemo(() => Array.from({ length: 28 }, (_, i) => ({
     left: Math.random() * 100, delay: Math.random() * 0.8, color: ['#D6B4B0', '#E4D3A5', '#B6C1A8', '#B4C2CB', '#C6BCCB'][i % 5],
   })), [level?.level]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!level || panel || menu) return null; // wait until panels and menus close
+  const showing = !!level && !panel && !menu;
+  useEffect(() => { if (showing) sfx('chime'); }, [showing, level?.level]);
+  if (!showing) return null; // wait until panels and menus close
 
   const furniture = [...basicsFor(level), ...level.unlocks].map((id) => furnitureById[id]).filter(Boolean);
   const clothes = (level.clothing || []).map((id) => clothingById[id]).filter(Boolean);

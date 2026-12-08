@@ -32,8 +32,11 @@ export default function RoomScene() {
   const placing = useUI((s) => !!s.placement);
   const eyes = useUI((s) => s.view === 'eyes');
   const currentRoom = useGame((s) => s.currentRoom);
+  // paused: the room stops (and stops using the graphics card) until you resume
+  const paused = useUI((s) => s.menu === 'settings');
   return (
     <Canvas
+      frameloop={paused ? 'never' : 'always'}
       shadows
       flat
       dpr={[1, 2]}

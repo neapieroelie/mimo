@@ -74,6 +74,21 @@ export const FAQ = [
     ],
   },
   {
+    q: 'How do I play music or my own playlist?',
+    a: [
+      'Your record player sits on your desk. Walk up to it and press **E** (or select it → **Play a record**).',
+      'To choose what it plays: select it → **Choose music**, or **Pause → Music**. Pick Mimo lo-fi, **My songs** (add music files from your computer; they stay on this device) or **Spotify** (paste a playlist link).',
+      'Spotify plays full songs if you’re signed in to Spotify in this browser, otherwise 30-second previews. The volume slider is in the pause menu.',
+    ],
+  },
+  {
+    q: 'How do I pause or change how I look?',
+    a: [
+      'Press **Esc** or the pause button (top right). The game stops, your receipt is on the left and you are on the right.',
+      'Choose **Customise me** for skin tone, hair, hair colour, face and extras like glasses. Tap the moves under your character to make them wave or dance.',
+    ],
+  },
+  {
     q: 'Is my progress saved?',
     a: [
       'Yes, automatically. Add an email under **Settings → Your save** to keep it if you clear your browser or switch device.',
@@ -105,6 +120,6 @@ export const SHORTCUTS = [
     [['J'], 'Journal'],
     [['C'], 'Catalogue'],
     [['?'], 'This help'],
-    [['Esc'], 'Close a panel'],
+    [['Esc'], 'Close a panel · pause the game'],
   ] },
 ];

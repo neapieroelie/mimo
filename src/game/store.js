@@ -9,6 +9,7 @@ import { resolvePlacement, dependents, fromCell } from './logic/placement.js'; /
 import { turn, unturn } from './logic/shapes.js';
 import { todayLocal } from './logic/receipts.js';
 import { NOTES_KEPT } from '../config/journal.js';
+import { DEFAULT_LOOK } from '../config/look.js';
 import { furnitureById } from '../config/assets.js';
 import { actorPositions } from './logic/actors.js';
 import { CLUTTER } from '../config/progression.js';
@@ -116,6 +117,8 @@ const initialState = () => ({
   /** Items put away when doors were added to an old save (shown once as a toast). */
   doorwayNotice: 0,
   outfit: { ...STARTING_OUTFIT },
+  /** How the character looks: skin, hair, face, extras (src/config/look.js). */
+  look: { ...DEFAULT_LOOK },
   purchases: [],
   /** Free-writing journal pages: { id, createdAt, updatedAt, date, text, mood, prompt }. */
   journalPages: [],
@@ -316,6 +319,9 @@ export const useGame = create(
       },
       unequip(slot) {
         set((s) => ({ outfit: { ...s.outfit, [slot]: null } }));
+      },
+      setLook(patch) {
+        set((s) => ({ look: { ...DEFAULT_LOOK, ...s.look, ...patch } }));
       },
 
       // ── Prototype tools (testing only) ─────────────────

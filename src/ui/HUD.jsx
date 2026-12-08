@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Sparkles, RotateCw, RotateCcw, Move, PackageOpen, Check, X, Leaf, ChevronsUp, Eye, Hand, Tv } from 'lucide-react';
+import { Sparkles, RotateCw, RotateCcw, Move, PackageOpen, Check, X, Leaf, ChevronsUp, Eye, Hand, Tv, Pause, Disc3 } from 'lucide-react';
 import { queueJump, actor } from '../scene/actorState.js';
 import { Logo, ICONS } from './brand/Brand.jsx';
 import { useGame } from '../game/store.js';
 import { useUI } from './uiStore.js';
+import { useMusic } from '../audio/music.js';
 import { levelInfo, cleaningCost } from '../game/logic/progression.js';
 import { conditionFor } from '../game/logic/clutter.js';
 import { resolvePlacement, worldOf, TURN_STEP, TURN_BIG } from '../game/logic/placement.js';
@@ -33,6 +34,18 @@ export default function HUD() {
     useGame.getState().clearDoorwayNotice();
   }, [doorwayNotice, ui.menu]); // eslint-disable-line react-hooks/exhaustive-deps
   const busy = ui.placement || ui.selectedUid || ui.tidyOpen || ui.menu;
+
+  // Esc with nothing open pauses (looked at before other Esc handlers close things)
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      const u = useUI.getState();
+      const busyNow = u.menu || u.panel || u.placement || u.selectedUid || u.tidyOpen || u.view === 'eyes' || u.levelUps.length || document.fullscreenElement;
+      if (!busyNow) setTimeout(() => { const v = useUI.getState(); if (!v.menu && !v.panel) v.openMenu('settings'); }, 0);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
 
   // menu shortcuts: J journal, C catalogue, ? help (press again to close)
   useEffect(() => {
@@ -77,14 +90,14 @@ export default function HUD() {
         <div className="hud-right">
           <ModeChip />
           {!ui.menu && (
-            <button className="gear-hud" onClick={() => ui.openMenu('settings')} aria-label="Settings" title="Settings">
-              <img src={ICONS.gear} alt="" />
+            <button className="gear-hud pause-hud" onClick={() => ui.openMenu('settings')} aria-label="Pause" title="Pause (Esc)">
+              <Pause size={20} fill="currentColor" />
             </button>
           )}
         </div>
       </div>
 
-      {!ui.menu && (
+      {!ui.menu && !ui.panel && (
         <button className="help-hud" onClick={() => ui.openPanel('help')} aria-label="Help: how to play and keyboard shortcuts" title="Help (?)">?</button>
       )}
       <HouseMap />
@@ -326,6 +339,7 @@ function SelectionBar() {
   const uid = useUI((s) => s.selectedUid);
   const p = useGame((s) => s.placed.find((x) => x.uid === uid));
   const toggled = useProps((s) => s.toggled);
+  useMusic((s) => s.playing); // the record player's button follows the music
   // shortcuts for the selected piece: R turn, M pick up, Delete put away, Enter / Esc done
   useEffect(() => {
     if (!uid) return undefined;
@@ -359,6 +373,7 @@ function SelectionBar() {
       <span className="title">{item.name}</span>
       {def && <button className="btn btn-sm btn-rose" onClick={use}><Hand size={16} /> {actionLabel(def, on)}</button>}
       {def?.channels && on && <button className="btn btn-sm" onClick={() => interact(p.uid, { action: 'channel' })}><Tv size={16} /> Next channel</button>}
+      {def?.fx === 'music' && <button className="btn btn-sm" onClick={() => useUI.getState().openPanel('music')}><Disc3 size={16} /> Choose music</button>}
       {def && <span className="toolbar-sep" />}
       <button className="btn btn-sm" onClick={move} title="Move (M, or just drag it)"><Move size={16} /> Move</button>
       {item.kind !== 'wall' && <button className="btn btn-sm" onClick={rotate} title="Rotate 45° (R, or click it again)"><RotateCw size={16} /> Rotate 45°</button>}

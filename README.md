@@ -138,6 +138,16 @@ and whether they chose it or something pulled them into it (the sale, impulse, m
 answers still earn a few points. To check the AI stays fair after changing its instructions (`server/prompts.mjs`),
 run the want-vs-need test set: `node --env-file=.env tools/run-evals.mjs`.
 
+## 3b. Music, sound & your playlist
+
+- Everything you hear is made in code (Web Audio), so there are no sound files to license. One volume slider (pause menu) controls it all.
+- The **record player** starts on the bedroom desk. Walk up and press **E**, or select it → **Play a record** / **Choose music**.
+- **Music panel** (pause → MUSIC, or the little “now playing” pill bottom-left):
+  - **Mimo lo-fi**: three cozy tracks made in code.
+  - **My songs**: pick MP3 / M4A / WAV / OGG files from your computer. They stay in this browser (IndexedDB) and are never uploaded or put in the cloud save.
+  - **Spotify**: paste a playlist link (Spotify → ⋯ → Share → Copy link to playlist). It plays through Spotify’s own player in the corner: full songs if you’re signed in to Spotify in that browser, 30-second previews otherwise.
+- The TV has a soundscape per channel and gets quieter as you walk away; showers, taps, baths, flushes, kettles, bouncing and sitting all make little sounds.
+
 ## 4. Project structure
 
 ```
@@ -156,7 +166,8 @@ mimo/
 │  ├─ ai/                    ← client.js (talks to proxy) · demo.js (simulated AI)
 │  ├─ scene/                 ← 3D: RoomScene, RoomShell (placeholder), Model, transforms, thumbnails,
 │  │                            ItemFx + interact (using things), tvShows, surfaces (floors/walls), dressing (bed extras)
-│  ├─ ui/                    ← HUD, Journal, Catalogue, overlays, uiStore
+│  ├─ audio/                 ← all sound, made in code: engine (volume, effects) · lofi (Mimo tracks) · tv · music (record player, your songs, Spotify)
+│  ├─ ui/                    ← HUD, Journal, Catalogue, MusicPanel, SpotifyDock, Showcase (pause screen), overlays, uiStore
 │  └─ styles/tokens.css      ← brand palette, type, radii (Angel: single source)
 ├─ tests/                    ← npm test
 └─ docs/                     ← inventory, decisions, production checklist

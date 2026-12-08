@@ -11,6 +11,9 @@ import { furnitureById } from '../config/assets.js';
 import { useProps, isOn, CHANNELS } from './interact.js';
 import { actor } from './actorState.js';
 import { paintChannel, CHANNEL_GLOW } from './tvShows.js';
+import { useMusic } from '../audio/music.js';
+import { playTv } from '../audio/tv.js';
+import { loopNoise, sfx } from '../audio/engine.js';
 
 const now = () => performance.now() / 1000;
 const rand = (i, k = 1) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -468,13 +471,67 @@ function SwayFx({ p, root }) {
 const swaysFor = (itemId) => itemId === 'set02_potted_plant' || furnitureById[itemId]?.plant;
 const CLOCKS = new Set(['mimo_wall_clock']);
 
+
+/* ── Sound ────────────────────────────────────────────── */
+// Things that keep sounding while they're on (TV, shower, stove) get quieter as you
+// walk away; one-off moments (a splash, a flush, steam) play once when they happen.
+const LOOP_SOUND = {
+  tv: (ch) => playTv(ch),
+  shower: () => loopNoise({ type: 'bandpass', freq: 2600, q: 0.5, gain: 0.09, wobble: 0.6 }),
+  stove: () => loopNoise({ type: 'highpass', freq: 3800, q: 0.3, gain: 0.05, wobble: 4 }),
+};
+const PULSE_SOUND = { bath: 'splash', flush: 'flush', steam: 'steam', spin: 'whoosh', boop: 'hug' };
+const nearness = (d) => Math.max(0.12, Math.min(1, 1.15 - d / 6));
+
+function ItemSound({ def, on, channel, pulseAt }) {
+  const anchor = useRef();
+  const loop = useRef(null);
+  const world = useMemo(() => new THREE.Vector3(), []);
+  const level = () => {
+    if (!anchor.current) return 1;
+    anchor.current.getWorldPosition(world);
+    return nearness(Math.hypot(world.x - actor.pos[0], world.z - actor.pos[1]));
+  };
+  // loops: start when switched on, restart on a new channel, stop when off / gone
+  useEffect(() => {
+    const make = LOOP_SOUND[def.fx];
+    if (!make || !on) return undefined;
+    const h = make(channel % CHANNELS);
+    h.level(level());
+    loop.current = h;
+    return () => { h.stop(); loop.current = null; };
+  }, [def.fx, on, channel]); // eslint-disable-line react-hooks/exhaustive-deps
+  // one-off sounds, only for pulses that just happened (not ones remembered from before)
+  useEffect(() => {
+    if (!pulseAt || performance.now() - pulseAt > 1500) return undefined;
+    if (def.fx === 'tap') {
+      const h = loopNoise({ type: 'bandpass', freq: 1800, q: 0.6, gain: 0.08 * level(), wobble: 0.8 });
+      const t = setTimeout(() => h.stop(), (def.secs || 3) * 1000);
+      return () => { clearTimeout(t); h.stop(); };
+    }
+    const name = def.particle === 'drops' ? 'plop' : PULSE_SOUND[def.fx];
+    if (name) sfx(name);
+    return undefined;
+  }, [pulseAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const acc = useRef(0);
+  useFrame((_, dt) => {
+    if (!loop.current) return;
+    acc.current += dt;
+    if (acc.current < 0.15) return;
+    acc.current = 0;
+    loop.current.level(level());
+  });
+  return <group ref={anchor} />;
+}
+
 /** The effects for one placed item (null if it has none). `root` = the model's group. */
 export default function ItemFx({ p, root, castLight }) {
   const def = interactionFor(p.itemId);
   const toggled = useProps((s) => s.toggled[p.uid]);
   const channel = useProps((s) => s.channel[p.uid] || 0);
   const pulseAt = useProps((s) => s.pulses[p.uid]);
-  const on = isOn(p.uid, p.itemId, { [p.uid]: toggled });
+  const musicOn = useMusic((s) => s.playing);
+  const on = def?.fx === 'music' ? musicOn : isOn(p.uid, p.itemId, { [p.uid]: toggled });
   const sway = swaysFor(p.itemId) && <SwayFx p={p} root={root} />;
   const clock = CLOCKS.has(p.itemId) && <ClockFx root={root} />;
   if (!def) return sway || clock || null;
@@ -487,6 +544,7 @@ export default function ItemFx({ p, root, castLight }) {
     <>
       {def.kind === 'bounce' && <BounceFx p={p} root={root} />}
       {Fx && <Fx {...props} />}
+      {def.fx !== 'music' && def.fx !== 'light' && <ItemSound def={def} on={on} channel={channel} pulseAt={pulseAt} />}
       {sway}
       {clock}
     </>

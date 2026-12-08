@@ -335,3 +335,53 @@
 .pick.on { background: var(--morning-mist); border-color: transparent; font-weight: 600; }
 .notes-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .notes-list li { display: flex; gap: 8px; align-items: flex-start; background: var(--oat-milk); border-radius: 14px; padding: 10px 6px 10px 12px; }
+
+/* ── pause / start screen: receipt left, character right ── */
+.menu-layer.paused { grid-template-columns: minmax(330px, 1fr) minmax(300px, 1.1fr); place-items: center; padding: 12px 4vw; gap: 2vw; }
+.pause-left { justify-self: end; max-height: 100%; display: grid; }
+.pause-right { justify-self: start; width: min(520px, 46vw); height: min(640px, 86vh); }
+.resume-hud { position: absolute; top: var(--s4, 16px); right: var(--s4, 16px); z-index: 2; color: var(--dark-cocoa, #51483F); }
+.pause-hud { color: var(--dark-cocoa, #51483F); }
+.showcase { width: 100%; height: 100%; display: grid; grid-template-rows: 1fr auto; gap: 10px; }
+.showcase-stage { min-height: 0; border-radius: 40px; background: radial-gradient(ellipse at 50% 60%, rgba(255,253,248,.75), rgba(255,253,248,0) 70%); }
+.showcase-moves { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.move-chip { border: 0; border-radius: 999px; padding: 9px 16px; background: rgba(255,253,248,.92); color: var(--text-primary); font: 600 14px/1 var(--font-body); cursor: pointer; box-shadow: var(--shadow-sm); }
+.move-chip:hover { background: var(--oat-milk); }
+.move-chip.on { background: var(--rose-milk); }
+.look-page { display: grid; gap: 14px; padding: 16px 6px 6px; }
+.look-row { display: grid; gap: 8px; }
+.look-label { font-size: 12px; font-weight: 600; letter-spacing: .4px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--oat-milk); box-shadow: 0 0 0 1px rgba(81,72,63,.2); cursor: pointer; padding: 0; }
+.swatch.on { box-shadow: 0 0 0 2px var(--dark-cocoa, #51483F); transform: scale(1.08); }
+.look-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.look-pill { border: 1px dashed rgba(81,72,63,.35); background: transparent; border-radius: 999px; padding: 6px 10px; font: 500 12.5px/1 var(--font-body); color: var(--text-primary); cursor: pointer; }
+.look-pill.on { background: var(--dark-cocoa, #51483F); color: var(--porcelain); border-style: solid; border-color: transparent; }
+@media (max-width: 860px) {
+  .menu-layer.paused { grid-template-columns: 1fr; grid-template-rows: auto 1fr; padding: 8px; }
+  .pause-left { justify-self: center; }
+  .pause-right { justify-self: center; width: 100%; height: 34vh; order: -1; }
+}
+
+/* ── Music: the panel, the "now playing" pill and the Spotify dock ── */
+.music-sheet { width: min(440px, 100vw); }
+.track-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.track-list li { display: flex; align-items: center; gap: 4px; border-radius: 12px; background: var(--porcelain); border: 2px solid transparent; }
+.track-list li.on { border-color: var(--rose-milk); background: #fbf1ef; }
+.track { flex: 1; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: none; border: 0; cursor: pointer; text-align: left; font: inherit; color: inherit; border-radius: 12px; min-width: 0; }
+.track .grow { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track:hover { background: rgba(214,180,176,.14); }
+.now-playing { position: absolute; left: var(--s4); bottom: var(--s5); z-index: 6; display: flex; align-items: center; gap: 2px; padding: 4px 6px 4px 4px; border-radius: var(--r-pill); background: rgba(255,253,248,.94); box-shadow: var(--shadow-sm); border: 2px solid var(--oat-milk); max-width: min(320px, 60vw); }
+.now-playing.inline { position: static; box-shadow: none; max-width: 100%; }
+.np-title { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px; border: 0; background: none; cursor: pointer; font: inherit; font-size: var(--fs-sm); color: var(--text-primary); border-radius: var(--r-pill); }
+.np-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-title:hover { background: rgba(214,180,176,.18); }
+.spin { animation: np-spin 2.4s linear infinite; }
+@keyframes np-spin { to { transform: rotate(360deg); } }
+.spotify-dock { position: fixed; left: var(--s4); bottom: var(--s5); z-index: 7; width: min(340px, calc(100vw - 32px)); background: rgba(255,253,248,.96); border-radius: 16px; padding: 6px 8px 8px; box-shadow: var(--shadow-md, var(--shadow-sm)); border: 2px solid var(--oat-milk); }
+.spotify-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 4px 6px; color: var(--text-secondary); }
+.spotify-dock iframe { border-radius: 12px; display: block; }
+@media (max-width: 720px) {
+  .now-playing { bottom: 96px; left: 12px; }
+  .spotify-dock { bottom: 96px; left: 12px; }
+}

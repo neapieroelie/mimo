@@ -14,8 +14,11 @@ import { roomObstacles } from '../game/logic/rooms.js';
 import { MOVE, blockedSet, moveWithCollision, isFree, nearestFreePoint, stepJump } from '../game/logic/movement.js';
 import { resolveAsset } from '../config/assetUrl.js';
 import { rigCharacter } from './autoRig.js';
+import { applyLook } from './look.js';
+import { FACES } from '../config/look.js';
 import { useModel } from './Model.jsx';
 import { actor } from './actorState.js';
+import { sfx } from '../audio/engine.js';
 import { doorAt } from '../game/logic/rooms.js';
 import { stepIntoDoor, clearLockedNotice } from './travel.js';
 import { interact, nearestUsable, stopScript } from './interact.js';
@@ -122,6 +125,7 @@ function runScript(dt, a, hipH, placed) {
       if (s.stage === 'sitting' && eyesOn()) actor.look.yaw = s.face; // eyes view: look the way you sat
       s.t = 0; s.n = 0;
       actor.bounce = { uid: s.uid, squash: 1 };
+      sfx(s.stage === 'bounce' ? 'boing' : 'thud');
     }
   } else if (s.stage === 'bounce') {
     const n = Math.floor(s.t / BOUNCE);
@@ -129,7 +133,7 @@ function runScript(dt, a, hipH, placed) {
     if (n >= 4) { s.stage = 'off'; s.t = 0; actor.y = s.top; return s; }
     actor.pos = s.seat;
     actor.y = s.top + 0.46 * 4 * u * (1 - u);
-    if (n !== s.n) { s.n = n; a.land = 1; actor.bounce = { uid: s.uid, squash: 1 }; }
+    if (n !== s.n) { s.n = n; a.land = 1; actor.bounce = { uid: s.uid, squash: 1 }; sfx('boing'); }
     if (n === 3) actor.facing += dt * ((Math.PI * 2) / BOUNCE); // a twirl on the last bounce
     s.inAir = u > 0.12 && u < 0.88;
   } else if (s.stage === 'sitting') {
@@ -155,6 +159,7 @@ function runScript(dt, a, hipH, placed) {
 export default function Character() {
   useKeyboard();
   const outfit = useGame((s) => s.outfit);
+  const look = useGame((s) => s.look);
   const placed = useGame((s) => s.placed);
   const clutterCount = useGame((s) => s.clutter.length);
   const condition = conditionFor(clutterCount).id;
@@ -183,11 +188,15 @@ export default function Character() {
   const blockedRef = useRef(blocked);
   blockedRef.current = blocked;
 
-  // Face follows room condition (team's morph targets)
+  // your look: skin, hair, glasses…
+  useEffect(() => { applyLook(rig, look); }, [rig, look]);
+
+  // Face: your resting face, until the room gets messy and the mood shows (team's morph targets)
   useEffect(() => {
-    const face = { tidy: { happy: 0.8 }, lived_in: { happy: 0.4 }, messy: { pout: 0.6 }, very_messy: { sad: 0.8 } }[condition] || {};
+    const rest = FACES.find((f) => f.id === look?.face)?.morphs || {};
+    const face = { tidy: rest, lived_in: rest, messy: { pout: 0.6 }, very_messy: { sad: 0.8 } }[condition] || rest;
     CHARACTER.expressions.forEach((k) => setMorph(rig.group, 'Face', k, face[k] || 0));
-  }, [rig, condition]);
+  }, [rig, condition, look?.face]);
 
   const outer = useRef();
   const anim = useRef({ phase: 0, walkW: 0, crouch: 0, crouchT: 0, land: 0, air: 0, sit: 0, blinkAt: 2 });
@@ -282,7 +291,7 @@ export default function Character() {
     if (!script) {
       const j = stepJump(actor, dt, launch);
       actor.y = j.y; actor.vy = j.vy; actor.grounded = j.grounded;
-      if (j.landed) a.land = 1;
+      if (j.landed) { a.land = 1; sfx('plop'); }
     }
     a.land = Math.max(0, a.land - dt / 0.16);
     const crouchTarget = a.crouchT > 0 ? 1 : 0;
@@ -334,7 +343,7 @@ export default function Character() {
 
     // blink
     if (t > a.blinkAt) {
-      setMorph(rig.group, 'Face', 'blink', t < a.blinkAt + 0.12 ? 1 : 0);
+      setMorph(rig.group, 'Face', 'blink', t < a.blinkAt + 0.12 ? 1 : (FACES.find((f) => f.id === useGame.getState().look?.face)?.morphs.blink || 0));
       if (t > a.blinkAt + 0.12) a.blinkAt = t + 2.5 + Math.random() * 2.5;
     }
 

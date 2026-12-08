@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { HelpPanel } from './ui/Help.jsx';
+import { MusicPanel, NowPlaying } from './ui/MusicPanel.jsx';
+import SpotifyDock from './ui/SpotifyDock.jsx';
 import { useProgress } from '@react-three/drei';
 import RoomScene from './scene/RoomScene.jsx';
 import HUD from './ui/HUD.jsx';
@@ -46,6 +48,9 @@ export default function App() {
       {panel === 'catalogue' && <Catalogue />}
       {panel === 'prototype' && <PrototypePanel />}
       {panel === 'help' && <HelpPanel />}
+      {panel === 'music' && <MusicPanel />}
+      {!panel && <NowPlaying />}
+      <SpotifyDock />
       <Menus />
       <LevelUp />
       <Toasts />

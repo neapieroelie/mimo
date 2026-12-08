@@ -37,7 +37,7 @@ export const LEVELS = [
     label: 'Starter essentials & Cozy Bedroom',
     room: 'bedroom',
     unlocks: [
-      'set02_fluffy_bed', 'set02_desk', 'set02_potted_plant',
+      'set02_fluffy_bed', 'set02_desk', 'set02_potted_plant', 'set03_record_player',
       'mimo_dresser', 'mimo_bed_bench', 'mimo_table_lamp', 'mimo_alarm_clock', 'mimo_snake_plant', 'mimo_succulents',
     ],
     clothing: ['cloth_knit_sweater', 'cloth_wide_pants', 'cloth_round_shoes'],
@@ -75,7 +75,7 @@ export const LEVELS = [
     room: 'kitchen',
     unlocks: [
       'set03_book_stack', 'set03_coffee_table', 'set03_console_table', 'set03_glass_bulb_lamp',
-      'set03_l_couch', 'set03_record_player', 'set03_tripod_side_table', 'set03_tv',
+      'set03_l_couch', 'set03_tripod_side_table', 'set03_tv',
       'mimo_bar_stool', 'mimo_fruit_bowl', 'mimo_kettle', 'mimo_coffee_machine', 'mimo_wall_clock',
       'mimo_herbs', 'mimo_hanging_pothos', 'mimo_vanity',
     ],
@@ -100,6 +100,7 @@ export const STARTING_ROOM = [
   { itemId: 'set02_fluffy_bed', pos: [0.5, 1.0], deg: 0 },
   { itemId: 'set02_desk', pos: [4.0, 0.5], deg: 0 },
   { itemId: 'set02_potted_plant', on: 'set02_desk', local: [-0.45, -0.2], deg: 0 },
+  { itemId: 'set03_record_player', on: 'set02_desk', local: [0.4, -0.18], deg: 0 },
 ];
 
 export const STARTING_OUTFIT = {

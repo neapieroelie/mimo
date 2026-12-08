@@ -6,6 +6,11 @@ import { CREDITS } from '../config/ui.js';
 import { ReceiptCard, ReceiptHeader, ReceiptFooter, MenuRow, Rule, ICONS } from './brand/Brand.jsx';
 import { useCloud, cloudConfigured, addEmail, sendSignInLink, signOut } from '../cloud/cloud.js';
 import { HowToPlayPage, WhatIsMimoPage } from './Help.jsx';
+import { lazy, Suspense } from 'react';
+import { Play } from 'lucide-react';
+import { useGame } from '../game/store.js';
+import { SKIN_TONES, HAIR_STYLES, HAIR_COLORS, FACES } from '../config/look.js';
+const Showcase = lazy(() => import('./Showcase.jsx'));
 
 export default function Menus() {
   const menu = useUI((s) => s.menu);
@@ -25,15 +30,23 @@ export default function Menus() {
   if (!menu) return null;
 
   const ui = useUI.getState();
+  // paused (or starting): the receipt on the left, your character dancing on the right
   return (
-    <div className={`menu-layer ${menu === 'start' ? 'start' : ''}`} onClick={(e) => { if (e.target === e.currentTarget && menu === 'settings') ui.closeMenu(); }}>
-      <div ref={first}>
-        <ReceiptCard role="dialog" aria-modal="true" aria-label={menu === 'start' ? 'Mimo start menu' : 'Settings'}>
+    <div className={`menu-layer paused ${menu === 'start' ? 'start' : ''}`} onClick={(e) => { if (e.target === e.currentTarget && menu === 'settings') ui.closeMenu(); }}>
+      {menu === 'settings' && (
+        <button className="gear-hud resume-hud" onClick={() => ui.closeMenu()} aria-label="Resume" title="Resume (Esc)"><Play size={20} fill="currentColor" /></button>
+      )}
+      <div ref={first} className="pause-left">
+        <ReceiptCard role="dialog" aria-modal="true" aria-label={menu === 'start' ? 'Mimo start menu' : 'Paused'}>
           {page === 'credits' ? <Credits /> : page === 'save' ? <SavePage />
             : page === 'howto' ? <InfoPage title="HOW TO PLAY"><HowToPlayPage /></InfoPage>
             : page === 'what' ? <InfoPage title="WHAT IS MIMO"><WhatIsMimoPage /></InfoPage>
+            : page === 'look' ? <InfoPage title="CUSTOMISE ME"><LookPage /></InfoPage>
             : menu === 'start' ? <StartMain /> : <SettingsMain />}
         </ReceiptCard>
+      </div>
+      <div className="pause-right" onClick={(e) => e.stopPropagation()}>
+        <Suspense fallback={null}><Showcase key={menu} initial="wave" /></Suspense>
       </div>
     </div>
   );
@@ -48,11 +61,12 @@ function StartMain() {
       <ReceiptHeader />
       <nav className="receipt-body" aria-label="Start menu">
         <MenuRow n={1} label="START GAME" onClick={() => ui.closeMenu()} />
-        <MenuRow n={2} label="CREDITS" onClick={() => ui.setMenuPage('credits')} />
-        <MenuRow n={3} label="SETTINGS" icon="gear" onClick={() => setShowSound((v) => !v)} />
+        <MenuRow n={2} label="CUSTOMISE ME" onClick={() => ui.setMenuPage('look')} />
+        <MenuRow n={3} label="CREDITS" onClick={() => ui.setMenuPage('credits')} />
+        <MenuRow n={4} label="SETTINGS" icon="gear" onClick={() => setShowSound((v) => !v)} />
         {showSound && <SoundRow />}
-        {cloudConfigured && <MenuRow n={4} label="YOUR SAVE" onClick={() => ui.setMenuPage('save')} />}
-        <MenuRow n={cloudConfigured ? 5 : 4} label="QUIT GAME" onClick={() => setNote(cloudConfigured ? 'Your progress is saved. You can close this tab any time.' : 'Your room is saved on this device. You can close this tab any time.')} />
+        {cloudConfigured && <MenuRow n={5} label="YOUR SAVE" onClick={() => ui.setMenuPage('save')} />}
+        <MenuRow n={cloudConfigured ? 6 : 5} label="QUIT GAME" onClick={() => setNote(cloudConfigured ? 'Your progress is saved. You can close this tab any time.' : 'Your room is saved on this device. You can close this tab any time.')} />
         {note && <p className="xs" role="status" style={{ textAlign: 'center', paddingTop: 6 }}>{note}</p>}
       </nav>
       <ReceiptFooter />
@@ -64,6 +78,8 @@ function SettingsMain() {
   const ui = useUI.getState();
   const rows = [
     ['CONTINUE', () => ui.closeMenu()],
+    ['CUSTOMISE ME', () => ui.setMenuPage('look')],
+    ['MUSIC', () => { ui.closeMenu(); ui.openPanel('music'); }],
     ['HOW TO PLAY', () => ui.setMenuPage('howto')],
     ['WHAT IS MIMO', () => ui.setMenuPage('what')],
     cloudConfigured && ['YOUR SAVE', () => ui.setMenuPage('save')],
@@ -72,7 +88,7 @@ function SettingsMain() {
   ].filter(Boolean);
   return (
     <>
-      <ReceiptHeader title="SETTINGS" />
+      <ReceiptHeader title="PAUSED" />
       <nav className="receipt-body" aria-label="Settings" style={{ paddingTop: 8 }}>
         {rows.map(([label, onClick], i) => <MenuRow key={label} n={i + 1} label={label} onClick={onClick} />)}
       </nav>
@@ -86,7 +102,7 @@ function SettingsMain() {
   );
 }
 
-/** Sound Slider (94:1193). There is no audio in the prototype yet; the value is saved for when there is. */
+/** Sound Slider (94:1193): the volume of everything (music, the TV, splashes…). */
 function SoundRow() {
   const volume = useUI((s) => s.volume);
   const setVolume = useUI((s) => s.setVolume);
@@ -97,7 +113,7 @@ function SoundRow() {
         <input type="range" min="0" max="100" value={volume} onChange={(e) => setVolume(Number(e.target.value))} aria-label="Volume" />
         <button className="icon-toggle" onClick={() => setVolume(100)} aria-label="Full volume"><img src={ICONS.volume} alt="" /></button>
       </div>
-      <p className="xs" style={{ textAlign: 'center', color: 'var(--text-secondary)', marginTop: -6, paddingBottom: 8 }}>No sounds yet: music and effects are still to come.</p>
+      <p className="xs" style={{ textAlign: 'center', color: 'var(--text-secondary)', marginTop: -6, paddingBottom: 8 }}>Volume for music and sounds. Pick what the record player plays under MUSIC.</p>
     </div>
   );
 }
@@ -208,5 +224,46 @@ function SavePage() {
       </nav>
       <ReceiptFooter barcode={false} />
     </>
+  );
+}
+
+/* ── Customise me: skin, hair, face, extras (the character on the right updates live) ── */
+function Swatches({ list, value, onPick, label }) {
+  return (
+    <div className="swatches" role="radiogroup" aria-label={label}>
+      {list.map((x) => (
+        <button key={x.id} role="radio" aria-checked={value === x.id} title={x.name} aria-label={x.name}
+          className={`swatch ${value === x.id ? 'on' : ''}`} style={{ background: x.color }} onClick={() => onPick(x.id)} />
+      ))}
+    </div>
+  );
+}
+function Pills({ list, value, onPick, label }) {
+  return (
+    <div className="look-pills" role="radiogroup" aria-label={label}>
+      {list.map((x) => <button key={x.id} role="radio" aria-checked={value === x.id} className={`look-pill ${value === x.id ? 'on' : ''}`} onClick={() => onPick(x.id)}>{x.name}</button>)}
+    </div>
+  );
+}
+function LookPage() {
+  const look = useGame((s) => s.look);
+  const set = useGame((s) => s.setLook);
+  const toggle = (k) => set({ [k]: !look[k] });
+  return (
+    <div className="look-page">
+      <div className="look-row"><span className="look-label">SKIN</span><Swatches label="Skin tone" list={SKIN_TONES} value={look.skin} onPick={(skin) => set({ skin })} /></div>
+      <div className="look-row"><span className="look-label">HAIR</span><Pills label="Hair style" list={HAIR_STYLES} value={look.hair} onPick={(hair) => set({ hair })} /></div>
+      <div className="look-row"><span className="look-label">HAIR COLOUR</span><Swatches label="Hair colour" list={HAIR_COLORS} value={look.hairColor} onPick={(hairColor) => set({ hairColor })} /></div>
+      <div className="look-row"><span className="look-label">FACE</span><Pills label="Resting face" list={FACES} value={look.face} onPick={(face) => set({ face })} /></div>
+      <div className="look-row">
+        <span className="look-label">EXTRAS</span>
+        <div className="look-pills">
+          {[['glasses', 'Glasses'], ['freckles', 'Freckles'], ['blush', 'Rosy cheeks']].map(([k, name]) => (
+            <button key={k} role="switch" aria-checked={!!look[k]} className={`look-pill ${look[k] ? 'on' : ''}`} onClick={() => toggle(k)}>{name}</button>
+          ))}
+        </div>
+      </div>
+      <p className="xs" style={{ color: 'var(--text-secondary)', textAlign: 'center', margin: '6px 0 0' }}>Clothes are in the catalogue. Your look is saved automatically.</p>
+    </div>
   );
 }

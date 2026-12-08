@@ -1,6 +1,8 @@
 // Using furniture: lamps on/off, the TV, sitting, bouncing on the bed…
 // (what each item does: src/config/interactions.js; how it looks: ItemFx.jsx)
 import { create } from 'zustand';
+import { useMusic } from '../audio/music.js';
+import { sfx } from '../audio/engine.js';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { useGame } from '../game/store.js';
 import { useUI } from '../ui/uiStore.js';
@@ -33,6 +35,7 @@ export const CHANNELS = 3;
 export function isOn(uid, itemId, toggled = useProps.getState().toggled) {
   const def = interactionFor(itemId);
   if (!def || def.kind !== 'toggle') return false;
+  if (def.fx === 'music') return useMusic.getState().playing; // the record player follows the music
   return toggled[uid] ?? !!def.default;
 }
 
@@ -149,7 +152,14 @@ export function interact(uid, { action } = {}) {
   // toggles and moments: get within reach, face it, do it
   const doIt = () => {
     facePoint(centreXZ);
-    if (def.kind === 'toggle') useProps.getState().setOn(uid, !isOn(uid, p.itemId));
+    if (def.fx === 'music') {
+      const m = useMusic.getState();
+      if (!m.playing && m.source !== 'spotify' && !m.tracks().length) { useUI.getState().openPanel('music'); return; }
+      sfx('click');
+      m.toggle();
+      return;
+    }
+    if (def.kind === 'toggle') { useProps.getState().setOn(uid, !isOn(uid, p.itemId)); sfx('click'); }
     else useProps.getState().pulse(uid);
   };
   if (distanceToItem(p, g.placed) <= REACH - 0.35) { doIt(); return; }
