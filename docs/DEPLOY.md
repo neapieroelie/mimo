@@ -19,9 +19,9 @@
 4. **Authentication → URL Configuration**: set **Site URL** to your Vercel address (e.g.
    `https://mimo-xyz.vercel.app`) and add it under **Redirect URLs** (also `http://localhost:5173` for local work).
    Email links come back here.
-5. **Project Settings → API** (or **API Keys**): copy the **Project URL**, the **anon / publishable** key and
-   the **service_role / secret** key. The service key bypasses all security: it only ever goes in Vercel's
-   server settings, never in code or a `VITE_` variable.
+5. **Project Settings → API** (or **API Keys**): copy the **Project URL** and the **anon / publishable** key.
+   That's all Mimo needs: the AI functions count use with each player's own sign-in, so the all-access
+   `service_role` key is never used anywhere.
 6. Optional: anonymous sign-ins can be abused by bots. Supabase lets you turn on CAPTCHA (Authentication →
    Attack Protection) if that ever happens.
 
@@ -39,13 +39,11 @@
    | `AI_GLOBAL_DAILY_LIMIT` | `300` (for everyone, per day) |
    | `VITE_SUPABASE_URL` | Supabase Project URL |
    | `VITE_SUPABASE_ANON_KEY` | Supabase anon / publishable key |
-   | `SUPABASE_URL` | Supabase Project URL (same as above) |
-   | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service_role / secret key |
 
 3. **Deploy**. Every push to `main` redeploys; other branches get preview links.
 4. Back in Supabase, put the final Vercel address in the URL Configuration (step 1.4).
 
-On Vercel the live AI only switches on when **both** the Anthropic key and the Supabase server settings are
+On Vercel the live AI only switches on when **both** the Anthropic key and the Supabase settings are
 there (so the daily limits always apply). Without them, the game shows demo mode.
 
 ## 3. Check it
@@ -67,6 +65,7 @@ there (so the daily limits always apply). Without them, the game shows demo mode
 ## Privacy
 
 Saves include each player's purchases and reflections. Row-level security means a player can only read
-and write their own save; the AI usage table can only be touched by the server. Receipt photos are sent to
+and write their own save; nobody can read the AI usage table, and `use_ai()` only counts against the
+signed-in caller. Receipt photos are sent to
 the AI and never stored. If you collect real players' data beyond your team, add a short privacy note
 (what's stored, where, and how to delete it: deleting the Supabase user deletes their save).

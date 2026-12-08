@@ -4,6 +4,8 @@
 // Limits (live AI costs money): when Supabase is configured, every AI call must
 // come from a signed-in player (a guest counts), and is counted per player per
 // day and across everyone per day, in the database (see supabase/migrations).
+// The server uses only the public anon key plus the player's own sign-in token:
+// no all-access secret key is needed.
 //
 // Privacy: receipt images are forwarded to the AI provider and then dropped.
 // Nothing is written to disk and request bodies are never logged.
@@ -14,9 +16,9 @@ const KEY = () => env('ANTHROPIC_API_KEY');
 const MODEL = () => env('ANTHROPIC_MODEL', 'claude-sonnet-5-5');
 const API = () => `${env('ANTHROPIC_BASE_URL', 'https://api.anthropic.com')}/v1/messages`;
 const SUPABASE_URL = () => env('SUPABASE_URL') || env('VITE_SUPABASE_URL');
-const SERVICE_KEY = () => env('SUPABASE_SERVICE_ROLE_KEY');
+const ANON_KEY = () => env('SUPABASE_ANON_KEY') || env('VITE_SUPABASE_ANON_KEY');
 const limits = () => ({ player: Number(env('AI_DAILY_LIMIT', '20')), everyone: Number(env('AI_GLOBAL_DAILY_LIMIT', '300')) });
-const quotasOn = () => Boolean(SUPABASE_URL() && SERVICE_KEY());
+const quotasOn = () => Boolean(SUPABASE_URL() && ANON_KEY());
 
 /** On Vercel, live AI needs the database for limits; locally it's optional. */
 const liveAllowed = () => Boolean(KEY()) && (quotasOn() || !env('VERCEL'));
@@ -26,27 +28,20 @@ export function aiStatus() {
   return { live, model: live ? MODEL() : null, limit: live && quotasOn() ? limits().player : null };
 }
 
-/** Who is asking (from the player's Supabase session), or null. */
-async function playerFrom(authHeader) {
-  const token = (authHeader || '').replace(/^Bearer\s+/i, '');
-  if (!token) return null;
-  const r = await fetch(`${SUPABASE_URL()}/auth/v1/user`, { headers: { apikey: SERVICE_KEY(), authorization: `Bearer ${token}` } });
-  if (!r.ok) return null;
-  const u = await r.json();
-  return u?.id || null;
-}
-
 /** Count one AI call for this player today. Returns null if allowed, or { status, error }. */
 async function useQuota(authHeader) {
   if (!quotasOn()) return null;
-  const user = await playerFrom(authHeader);
-  if (!user) return { status: 401, error: 'Please reload the game to start a save, then try again.' };
+  const token = (authHeader || '').replace(/^Bearer\s+/i, '');
+  const signedOut = { status: 401, error: 'Please reload the game to start a save, then try again.' };
+  if (!token) return signedOut;
   const { player, everyone } = limits();
+  // counts against the player in the token (the database checks it)
   const r = await fetch(`${SUPABASE_URL()}/rest/v1/rpc/use_ai`, {
     method: 'POST',
-    headers: { apikey: SERVICE_KEY(), authorization: `Bearer ${SERVICE_KEY()}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ p_user: user, p_limit: player, p_global: everyone }),
+    headers: { apikey: ANON_KEY(), authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ p_limit: player, p_global: everyone }),
   });
+  if (r.status === 401 || r.status === 403) return signedOut;
   if (!r.ok) return { status: 503, error: 'The AI is resting right now. Try again later, or use demo mode.' };
   const res = await r.json();
   if (res?.ok) return null;

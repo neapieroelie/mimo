@@ -32,32 +32,37 @@ create table if not exists public.ai_usage (
 );
 alter table public.ai_usage enable row level security; -- no policies: players can't read or change it
 
--- Count one AI call. Refuses past the player's daily limit or everyone's.
-create or replace function public.use_ai(p_user uuid, p_limit integer, p_global integer)
+-- Count one AI call for the signed-in player (taken from their sign-in token,
+-- never from an argument). Refuses past their daily limit or everyone's.
+-- Players can call it, but it only ever counts against themselves.
+create or replace function public.use_ai(p_limit integer, p_global integer)
 returns json
 language plpgsql
 security definer
 set search_path = public
 as $$
 declare
+  me    uuid := auth.uid();
   mine  integer;
   total integer;
 begin
+  if me is null then
+    raise exception 'not signed in' using errcode = '28000';
+  end if;
   select coalesce(sum(count), 0) into total from public.ai_usage where day = current_date;
   if total >= p_global then
     return json_build_object('ok', false, 'reason', 'global');
   end if;
-  insert into public.ai_usage (user_id, day, count) values (p_user, current_date, 1)
+  insert into public.ai_usage (user_id, day, count) values (me, current_date, 1)
     on conflict (user_id, day) do update set count = public.ai_usage.count + 1
     returning count into mine;
   if mine > p_limit then
-    update public.ai_usage set count = count - 1 where user_id = p_user and day = current_date;
+    update public.ai_usage set count = count - 1 where user_id = me and day = current_date;
     return json_build_object('ok', false, 'reason', 'player');
   end if;
   return json_build_object('ok', true, 'used', mine, 'limit', p_limit);
 end;
 $$;
 
--- only the server (service role) may call it
-revoke all on function public.use_ai(uuid, integer, integer) from public, anon, authenticated;
-grant execute on function public.use_ai(uuid, integer, integer) to service_role;
+revoke all on function public.use_ai(integer, integer) from public, anon;
+grant execute on function public.use_ai(integer, integer) to authenticated;
