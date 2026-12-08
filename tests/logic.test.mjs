@@ -121,3 +121,19 @@ test('demo assessment: reasons drive verdicts, vague answers get a question', as
   assert.deepEqual(r.items.map((i) => i.verdict), ['intentional', 'excess', 'unclear', 'excess']);
   assert.ok(r.items[2].followUpQuestion);
 });
+
+// ── money: always CAD, always two decimals ──
+import { moneyText, parseMoney, formatMoney as fmtMoney, normalizeReceipt as normReceipt } from '../src/game/logic/receipts.js';
+test('prices show two decimals and read whatever you type', () => {
+  assert.equal(moneyText(13), '13.00');
+  assert.equal(moneyText(13.5), '13.50');
+  assert.equal(moneyText(0), '');
+  assert.equal(parseMoney('$13'), 13);
+  assert.equal(parseMoney('1,299.999'), 1300);
+  assert.equal(parseMoney(''), 0);
+  assert.equal(fmtMoney(13), '$13.00');
+});
+test('every receipt is in Canadian dollars', () => {
+  assert.equal(normReceipt({ currency: 'USD', items: [{ name: 'Tea', price: 4 }] }).currency, 'CAD');
+  assert.equal(normReceipt({}).currency, 'CAD');
+});

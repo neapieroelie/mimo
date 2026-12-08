@@ -3,7 +3,7 @@
 const CATEGORIES = ['clothing', 'food', 'groceries', 'household', 'electronics', 'beauty', 'hobbies', 'books', 'gifts', 'health', 'other'];
 
 export const RECEIPT_SYSTEM = `You read shopping receipts for Mimo, a cozy game about mindful spending.
-Extract only: store name, purchase date (YYYY-MM-DD), currency (ISO code), each purchased item (name in plain words, quantity, line price), a category for each item, and the receipt total.
+Extract only: store name, purchase date (YYYY-MM-DD), currency (ISO code; Mimo shows everything in Canadian dollars, CAD), each purchased item (name in plain words, quantity, line price), a category for each item, and the receipt total.
 Rules:
 - Never return card numbers, account numbers, authorisation codes, addresses, phone numbers, cashier or customer names, loyalty IDs or barcodes.
 - Expand cryptic abbreviations into readable item names when you are confident; otherwise keep the receipt text.

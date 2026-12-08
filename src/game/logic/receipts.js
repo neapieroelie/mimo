@@ -37,7 +37,8 @@ export function normalizeReceipt(raw = {}) {
   return {
     store: scrubSensitive(raw.store || '').slice(0, 60),
     date: /^\d{4}-\d{2}-\d{2}$/.test(raw.date || '') ? raw.date : todayLocal(),
-    currency: (raw.currency || 'CAD').slice(0, 3).toUpperCase(),
+    // Mimo is Canadian: every receipt is in Canadian dollars
+    currency: 'CAD',
     items,
     total: Number.isFinite(total) && total > 0 ? Math.round(total * 100) / 100 : itemsTotal(items),
   };
@@ -62,10 +63,20 @@ export async function hashBytes(buffer) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** $13 → "$13.00" (Canadian dollars show as plain "$"). */
 export function formatMoney(n, currency = 'CAD') {
   try {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(n || 0);
+    return new Intl.NumberFormat(currency === 'CAD' ? 'en-CA' : undefined, { style: 'currency', currency }).format(n || 0);
   } catch {
     return `$${(n || 0).toFixed(2)}`;
   }
+}
+
+/** What a price field shows: 13 → "13.00", empty stays empty. */
+export const moneyText = (n) => (Number(n) ? (Math.round(Number(n) * 100) / 100).toFixed(2) : '');
+
+/** Read a typed price: "$13", "13.5", "1,299.99" → 13 / 13.5 / 1299.99 (two decimals). */
+export function parseMoney(text) {
+  const n = parseFloat(String(text ?? '').replace(/[^0-9.]/g, ''));
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
 }

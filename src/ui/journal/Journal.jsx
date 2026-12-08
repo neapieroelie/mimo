@@ -11,7 +11,7 @@ import { useGame } from '../../game/store.js';
 import { useUI } from '../uiStore.js';
 import { PURCHASE_CATEGORIES } from '../../config/progression.js';
 import { readReceipt, assessPurchase, historyForAI } from '../../ai/client.js';
-import { normalizeReceipt, normalizeItem, receiptFingerprint, hashBytes, itemsTotal, formatMoney, todayLocal } from '../../game/logic/receipts.js';
+import { normalizeReceipt, normalizeItem, receiptFingerprint, hashBytes, itemsTotal, formatMoney, todayLocal, moneyText, parseMoney } from '../../game/logic/receipts.js';
 import { pointsForAssessment } from '../../game/logic/progression.js';
 import { useVoice, micExplained, setMicExplained } from './useVoice.js';
 import { Notebook, Rule } from '../brand/Brand.jsx';
@@ -376,7 +376,7 @@ function ReviewView() {
           <div className="field"><label htmlFor="store">Store</label><input id="store" className="input" value={r.store} onChange={(e) => update({ store: e.target.value })} placeholder="Where did you shop?" /></div>
           <div className="row">
             <div className="field grow"><label htmlFor="date">Date</label><input id="date" type="date" className="input" value={r.date} onChange={(e) => update({ date: e.target.value })} /></div>
-            <div className="field" style={{ width: 120 }}><label htmlFor="total">Total</label><input id="total" type="number" step="0.01" min="0" className="input" value={r.total || ''} placeholder={computed.toFixed(2)} onChange={(e) => update({ total: Number(e.target.value) })} /></div>
+            <div className="field" style={{ width: 130 }}><label htmlFor="total">Total (CAD)</label><MoneyInput id="total" value={r.total} placeholder={computed.toFixed(2)} onChange={(total) => update({ total })} /></div>
           </div>
           <span className="xs muted">Items add up to {formatMoney(computed, r.currency)}</span>
         </div>
@@ -390,7 +390,7 @@ function ReviewView() {
             <div className="item-row">
               <input aria-label="Item name" className={`input ${touched && !i.name.trim() ? 'invalid' : ''}`} value={i.name === 'Unnamed item' ? '' : i.name} placeholder="Item name" onChange={(e) => updateItem(i.id, { name: e.target.value })} />
               <input aria-label="Quantity" type="number" min="1" className="input" value={i.quantity} onChange={(e) => updateItem(i.id, { quantity: Math.max(1, Number(e.target.value) || 1) })} />
-              <input aria-label="Line price" title="Price for this line (as printed on the receipt)" type="number" min="0" step="0.01" className="input" value={i.price || ''} placeholder="0.00" onChange={(e) => updateItem(i.id, { price: Number(e.target.value) })} />
+              <MoneyInput aria-label="Line price in Canadian dollars" title="Price for this line, as printed on the receipt" value={i.price} onChange={(price) => updateItem(i.id, { price })} />
               <button className="icon-btn ghost" onClick={() => removeItem(i.id)} aria-label={`Remove ${i.name || 'item'}`}><Trash2 size={18} /></button>
               <select aria-label="Category" className="select cat" value={i.category} onChange={(e) => updateItem(i.id, { category: e.target.value })}>
                 {PURCHASE_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
@@ -404,6 +404,30 @@ function ReviewView() {
     ),
     footer: <button className="btn btn-primary" onClick={confirm}>Looks right</button>,
   };
+}
+
+/**
+ * A price field in Canadian dollars: type "13" and it shows "$13.00" when you
+ * move on. While you type it leaves your text alone.
+ */
+function MoneyInput({ value, onChange, placeholder = '0.00', id, ...rest }) {
+  const [text, setText] = useState(null); // what you're typing; null when not editing
+  return (
+    <span className="money-input">
+      <span className="cur" aria-hidden>$</span>
+      <input
+        id={id} type="text" inputMode="decimal" autoComplete="off" className="input" placeholder={placeholder} {...rest}
+        value={text ?? moneyText(value)}
+        onFocus={(e) => { setText(moneyText(value)); requestAnimationFrame(() => e.target.select()); }}
+        onChange={(e) => {
+          const t = e.target.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').replace(/(\.\d{2})\d+/, '$1');
+          setText(t);
+          onChange(parseMoney(t));
+        }}
+        onBlur={() => setText(null)}
+      />
+    </span>
+  );
 }
 
 /* ── 3. Why did you buy it? (sage) ───────────────────── */
