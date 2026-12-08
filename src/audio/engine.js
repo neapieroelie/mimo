@@ -132,6 +132,10 @@ const SFX = {
   steam(t) { hiss(fxBus, { t, dur: 1.2, gain: 0.1, type: 'highpass', freq: 3000, q: 0.5, attack: 0.15 }); },
   chime(t) { [0, 4, 7].forEach((n, i) => tone(fxBus, { type: 'sine', freq: midi(84 + n), t: t + i * 0.06, dur: 0.6, gain: 0.05 })); },
   thud(t) { tone(fxBus, { type: 'sine', freq: 120, glide: 60, t, dur: 0.15, gain: 0.15 }); },
+  /** phone vibrating on a table: two short low buzzes */
+  buzz(t) { [0, 0.22].forEach((d) => tone(fxBus, { type: 'sawtooth', freq: 95, t: t + d, dur: 0.14, gain: 0.05, attack: 0.01 })); },
+  /** money back in the jar */
+  coin(t) { tone(fxBus, { type: 'square', freq: midi(88), t, dur: 0.07, gain: 0.03 }); tone(fxBus, { type: 'square', freq: midi(95), t: t + 0.07, dur: 0.2, gain: 0.03 }); },
   hug(t) { tone(fxBus, { type: 'sine', freq: 520, glide: 700, t, dur: 0.18, gain: 0.07 }); tone(fxBus, { type: 'sine', freq: 780, glide: 1040, t: t + 0.12, dur: 0.2, gain: 0.06 }); },
 };
 

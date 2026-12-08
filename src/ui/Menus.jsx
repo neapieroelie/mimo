@@ -56,17 +56,37 @@ function StartMain() {
   const ui = useUI.getState();
   const [note, setNote] = useState(null);
   const [showSound, setShowSound] = useState(false);
+  const [confirmNew, setConfirmNew] = useState(false);
+  const started = useGame((s) => s.moveIn?.status !== 'todo' || s.moveIn?.introSeen || s.lifetimePoints > 0);
+  let n = 0;
+  const startOver = () => {
+    useGame.getState().resetSave();
+    const u = useUI.getState();
+    u.setTempt(null); u.closeSort(); u.setMoveInSummary(false);
+    setConfirmNew(false);
+    u.closeMenu();
+  };
   return (
     <>
       <ReceiptHeader />
       <nav className="receipt-body" aria-label="Start menu">
-        <MenuRow n={1} label="START GAME" onClick={() => ui.closeMenu()} />
-        <MenuRow n={2} label="CUSTOMISE ME" onClick={() => ui.setMenuPage('look')} />
-        <MenuRow n={3} label="CREDITS" onClick={() => ui.setMenuPage('credits')} />
-        <MenuRow n={4} label="SETTINGS" icon="gear" onClick={() => setShowSound((v) => !v)} />
+        <MenuRow n={++n} label={started ? 'CONTINUE' : 'START GAME'} onClick={() => ui.closeMenu()} />
+        {started && <MenuRow n={++n} label="NEW GAME" onClick={() => setConfirmNew((v) => !v)} />}
+        {confirmNew && (
+          <div className="newgame-confirm" role="alertdialog" aria-label="Start a new game?">
+            <p className="xs">Start again from move-in day? Your room, points and receipts in this browser start over.</p>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+              <button className="btn btn-sm btn-primary" onClick={startOver}>Yes, start over</button>
+              <button className="btn btn-sm" onClick={() => setConfirmNew(false)}>Cancel</button>
+            </div>
+          </div>
+        )}
+        <MenuRow n={++n} label="CUSTOMISE ME" onClick={() => ui.setMenuPage('look')} />
+        <MenuRow n={++n} label="CREDITS" onClick={() => ui.setMenuPage('credits')} />
+        <MenuRow n={++n} label="SETTINGS" icon="gear" onClick={() => setShowSound((v) => !v)} />
         {showSound && <SoundRow />}
-        {cloudConfigured && <MenuRow n={5} label="YOUR SAVE" onClick={() => ui.setMenuPage('save')} />}
-        <MenuRow n={cloudConfigured ? 6 : 5} label="QUIT GAME" onClick={() => setNote(cloudConfigured ? 'Your progress is saved. You can close this tab any time.' : 'Your room is saved on this device. You can close this tab any time.')} />
+        {cloudConfigured && <MenuRow n={++n} label="YOUR SAVE" onClick={() => ui.setMenuPage('save')} />}
+        <MenuRow n={++n} label="QUIT GAME" onClick={() => setNote(cloudConfigured ? 'Your progress is saved. You can close this tab any time.' : 'Your room is saved on this device. You can close this tab any time.')} />
         {note && <p className="xs" role="status" style={{ textAlign: 'center', paddingTop: 6 }}>{note}</p>}
       </nav>
       <ReceiptFooter />

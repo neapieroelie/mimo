@@ -138,6 +138,14 @@ and whether they chose it or something pulled them into it (the sale, impulse, m
 answers still earn a few points. To check the AI stays fair after changing its instructions (`server/prompts.mjs`),
 run the want-vs-need test set: `node --env-file=.env tools/run-evals.mjs`.
 
+## 3a. The everyday game (move-in day & temptations)
+
+- **Move-in day**: a new game starts with 9 things you own but never use on the bedroom floor (shoes still in the box, the hoodie bought twice…). Each has a **?** above it. Click one to **keep, donate, sell, fix or recycle** it. Finishing gives a bonus and a summary. Saves from before this update skip it.
+- **Temptations**: every minute or two of play your in-game phone buzzes with a pretend offer that uses a real sales trick (fake countdown, “only 2 left”, buy now pay later, free-shipping threshold, influencer haul…). **Buy** it (a parcel lands on your floor to sort), **wishlist** it (Mimo asks “still want it?” after a 2-minute cooling-off) or **skip** it. Then Mimo names the trick.
+- **Savings jar** (top left): pretend money you didn’t spend (skipped, let go, sold, returned) and what you spent. It also holds your wishlist and the setting for how often temptations come (often / sometimes / off).
+- **NEW GAME** on the start menu restarts from move-in day: handy between people at a demo.
+- Everything is tuned in `src/config/loop.js`; the rules are in `src/game/logic/loop.js` (tested in `tests/loop.test.mjs`).
+
 ## 3b. Music, sound & your playlist
 
 - Everything you hear is made in code (Web Audio), so there are no sound files to license. One volume slider (pause menu) controls it all.

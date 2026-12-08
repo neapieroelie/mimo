@@ -16,6 +16,8 @@ import { CLUTTER } from '../config/progression.js';
 import { START_ROOM, roomById } from '../config/rooms.js';
 import { isRoomUnlocked, doorwaysFor, geomFor, activateRoom, fitToRoom } from './logic/rooms.js';
 import { whereIs, copiesLeft, withinOwnership } from './logic/ownership.js';
+import { MOVE_IN_STUFF, MOVE_IN_BONUS, TEMPT_POINTS, WISHLIST_WAIT_SEC } from '../config/loop.js';
+import { sortOutcome, moveInLeft, offerById } from './logic/loop.js';
 
 /** What clutter must avoid in a room: where the character and pet stand, and the doorways. */
 const keepClear = (placed, roomId) => ({ points: actorPositions(placed, geomFor(roomId)).points, rects: doorwaysFor(roomId).rects });
@@ -103,15 +105,31 @@ function startingRoom() {
   return furnish([], startingLayout(START_ROOM), START_ROOM);
 }
 
-const initialState = () => ({
+/** Move-in day: the things you arrived with, scattered on the bedroom floor. */
+function moveInClutter(placed, seed = Date.now()) {
+  const room = geomFor(START_ROOM);
+  const avoid = keepClear(placed, START_ROOM);
+  let clutter = [];
+  MOVE_IN_STUFF.forEach((k, n) => {
+    const spot = findClutterSpot(placed, clutter, avoid, seed + n * 97, room);
+    if (!spot) return;
+    clutter = [...clutter, { id: uid('stuff'), assetId: k.asset, spot, sourcePurchaseId: 'move-in', createdAt: Date.now(), stuff: { kind: k.id, moveIn: true } }];
+  });
+  return clutter;
+}
+
+const initialState = () => {
+  const placed = startingRoom();
+  return {
   initialized: true,
   lifetimePoints: 0,
   availablePoints: 0,
   lastSeenLevel: 1,
   /** The room you're in. `placed` and `clutter` always hold THIS room's things. */
   currentRoom: START_ROOM,
-  placed: startingRoom(),
-  clutter: [],
+  placed,
+  /** Mess on the floor. Pieces with `stuff` are things to sort (move-in day, parcels you bought). */
+  clutter: moveInClutter(placed),
   /** The other rooms' things, kept while you're elsewhere: { [roomId]: { placed, clutter } } */
   roomData: {},
   /** Items put away when doors were added to an old save (shown once as a toast). */
@@ -130,7 +148,18 @@ const initialState = () => ({
   profile: { matters: [], mattersText: '', workingOn: [], workingText: '', enough: '', notes: [] },
   fingerprints: [],
   imageHashes: [],
-});
+  /** Move-in day: 'todo' → 'done' (old saves: 'skipped'). sorted = { keep: 2, donate: 3, … } */
+  moveIn: { status: 'todo', introSeen: false, sorted: {} },
+  /** Pretend money: saved = not spent (skipped, let go, sold, returned); spent = bought. */
+  jar: { saved: 0, spent: 0 },
+  /** Temptations put on hold: { id, offerId, price, addedAt, readyAt } */
+  wishlist: [],
+  /** What you did with each temptation, newest first: { offerId, choice, at, price } */
+  temptLog: [],
+  /** Parcels that arrived when there was no floor space left (delivered as space frees up). */
+  doorstep: [],
+  };
+};
 
 export const useGame = create(
   persist(
@@ -298,14 +327,109 @@ export const useGame = create(
         set({ journalPages: (get().journalPages || []).filter((p) => p.id !== id) });
       },
 
+      // ── The everyday game: points, sorting, temptations ───
+      /** Add points; returns the levels gained (for the celebration). */
+      addPoints(n) {
+        if (!n) return [];
+        const s = get();
+        const before = s.lifetimePoints;
+        set({ lifetimePoints: before + n, availablePoints: s.availablePoints + n });
+        return levelsGained(before, before + n);
+      },
+      seeMoveInIntro() { set((s) => ({ moveIn: { ...s.moveIn, introSeen: true } })); },
+      /**
+       * Decide what happens to a thing on the floor. Returns { points, money, levels,
+       * finishedMoveIn } or null if it can't be done.
+       */
+      sortStuff(id, action) {
+        const s = get();
+        const piece = s.clutter.find((c) => c.id === id && c.stuff);
+        const out = piece && sortOutcome(piece.stuff, action);
+        if (!out) return null;
+        let clutter = s.clutter.filter((c) => c.id !== id);
+        let doorstep = s.doorstep || [];
+        if (doorstep.length) { // a parcel that was waiting gets the free space
+          const [next, ...rest] = doorstep;
+          const spot = findClutterSpot(s.placed, clutter, keepClear(s.placed, s.currentRoom), Date.now());
+          if (spot) { clutter = [...clutter, { ...next, spot }]; doorstep = rest; }
+        }
+        let moveIn = s.moveIn;
+        let points = out.points;
+        let finishedMoveIn = false;
+        if (piece.stuff.moveIn) {
+          moveIn = { ...moveIn, sorted: { ...moveIn.sorted, [action]: (moveIn.sorted?.[action] || 0) + 1 } };
+          if (moveIn.status === 'todo' && moveInLeft(clutter) === 0) {
+            moveIn = { ...moveIn, status: 'done' };
+            points += MOVE_IN_BONUS;
+            finishedMoveIn = true;
+          }
+        }
+        set({ clutter, doorstep, moveIn, jar: { ...s.jar, saved: s.jar.saved + out.money } });
+        const levels = get().addPoints(points);
+        return { ...out, points, levels, finishedMoveIn, action };
+      },
+      /** A parcel for something you bought arrives on the floor (or waits at the door). */
+      deliver(offer, { wished = false, price = offer.price } = {}) {
+        const s = get();
+        const piece = { id: uid('parcel'), assetId: offer.asset, sourcePurchaseId: 'temptation', createdAt: Date.now(), stuff: { kind: 'parcel', offerId: offer.id, price, wished } };
+        const spot = s.clutter.length < CLUTTER.maxPiecesInRoom && findClutterSpot(s.placed, s.clutter, keepClear(s.placed, s.currentRoom), Date.now());
+        if (spot) { set({ clutter: [...s.clutter, { ...piece, spot }] }); return true; }
+        set({ doorstep: [...(s.doorstep || []), piece] });
+        return false;
+      },
+      /**
+       * What you did with a temptation: 'buy' | 'wish' | 'skip' | 'ignore'.
+       * Returns { points, levels, delivered }.
+       */
+      decideOffer(offerId, choice) {
+        const offer = offerById[offerId];
+        if (!offer) return null;
+        const s = get();
+        const now = Date.now();
+        const log = [{ offerId, choice, at: now, price: offer.price }, ...(s.temptLog || [])].slice(0, 60);
+        let delivered;
+        if (choice === 'buy') {
+          set({ temptLog: log, jar: { ...s.jar, spent: s.jar.spent + offer.price } });
+          delivered = get().deliver(offer);
+        } else if (choice === 'wish') {
+          const wish = { id: uid('wish'), offerId, price: offer.price, addedAt: now, readyAt: now + WISHLIST_WAIT_SEC * 1000 };
+          set({ temptLog: log, wishlist: [...(s.wishlist || []), wish] });
+        } else if (choice === 'skip') {
+          set({ temptLog: log, jar: { ...s.jar, saved: s.jar.saved + offer.price } });
+        } else {
+          set({ temptLog: log });
+        }
+        const points = TEMPT_POINTS[choice] || 0;
+        return { points, levels: get().addPoints(points), delivered };
+      },
+      /** After the wait: buy it after all, or let it go. */
+      resolveWish(wishId, buy) {
+        const s = get();
+        const wish = (s.wishlist || []).find((w) => w.id === wishId);
+        const offer = wish && offerById[wish.offerId];
+        if (!offer) return null;
+        const wishlist = s.wishlist.filter((w) => w.id !== wishId);
+        const log = [{ offerId: offer.id, choice: buy ? 'buyAfterWait' : 'letGo', at: Date.now(), price: wish.price }, ...(s.temptLog || [])].slice(0, 60);
+        let delivered;
+        if (buy) {
+          set({ wishlist, temptLog: log, jar: { ...s.jar, spent: s.jar.spent + wish.price } });
+          delivered = get().deliver(offer, { wished: true, price: wish.price });
+        } else {
+          set({ wishlist, temptLog: log, jar: { ...s.jar, saved: s.jar.saved + wish.price } });
+        }
+        const points = buy ? TEMPT_POINTS.buyAfterWait : TEMPT_POINTS.letGo;
+        return { points, levels: get().addPoints(points), delivered };
+      },
+
       // ── Cleaning ───────────────────────────────────────
       cleanClutter(ids) {
         const s = get();
-        const pieces = s.clutter.filter((c) => ids.includes(c.id));
+        const pieces = s.clutter.filter((c) => ids.includes(c.id) && !c.stuff); // things to sort aren't tidied away
         if (!pieces.length) return { ok: false, reason: 'nothing' };
-        const cost = cleaningCost(pieces, { all: pieces.length > 1 && pieces.length === s.clutter.length });
+        const cost = cleaningCost(pieces, { all: pieces.length > 1 && pieces.length === s.clutter.filter((c) => !c.stuff).length });
         if (cost > s.availablePoints) return { ok: false, reason: 'points', cost };
-        set({ availablePoints: s.availablePoints - cost, clutter: s.clutter.filter((c) => !ids.includes(c.id)) });
+        const gone = new Set(pieces.map((c) => c.id));
+        set({ availablePoints: s.availablePoints - cost, clutter: s.clutter.filter((c) => !gone.has(c.id)) });
         return { ok: true, cost, removed: pieces.length };
       },
 
@@ -345,14 +469,17 @@ export const useGame = create(
     }),
     {
       name: SAVE_KEY,
-      version: 5,
+      version: 6,
       storage: createJSONStorage(() => localStorage),
       // Older saves: v1 had one room; v2–v4 had 6 × 6 m rooms on a 1 m grid.
       // v5: rooms have their own sizes, furniture has free positions and angles.
       // Convert, then put away whatever no longer fits (it stays in the Catalogue),
       // add each visited room's basics where they fit, and re-home clutter.
       migrate(persisted, version) {
-        if (!persisted || version >= 5) return persisted;
+        if (!persisted) return persisted;
+        // v6: the everyday game. Players who were already playing skip move-in day.
+        const v6 = (st) => (version < 6 ? { ...st, moveIn: { status: 'skipped', introSeen: true, sorted: {} } } : st);
+        if (version >= 5) return v6(persisted);
         let state = version < 2 ? { ...persisted, currentRoom: START_ROOM, roomData: {} } : persisted;
         let removed = 0;
         const update = (roomId, data) => {
@@ -364,7 +491,7 @@ export const useGame = create(
         };
         const roomData = Object.fromEntries(Object.entries(state.roomData || {}).map(([id, d]) => [id, update(id, d)]));
         const here = update(state.currentRoom || START_ROOM, { placed: state.placed, clutter: state.clutter });
-        return { ...state, currentRoom: state.currentRoom || START_ROOM, placed: here.placed, clutter: here.clutter, roomData, doorwayNotice: (state.doorwayNotice || 0) + removed };
+        return v6({ ...state, currentRoom: state.currentRoom || START_ROOM, placed: here.placed, clutter: here.clutter, roomData, doorwayNotice: (state.doorwayNotice || 0) + removed });
       },
     },
   ),

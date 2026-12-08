@@ -262,13 +262,15 @@ function ClutterPiece({ c, selected }) {
         onClick={(e) => {
           if (useUI.getState().placement || useUI.getState().view === 'eyes' || e.delta > CLICK_SLOP) return;
           e.stopPropagation();
-          useUI.getState().toggleClutter(c.id);
+          if (c.stuff) useUI.getState().openSort(c.id); // a thing to decide about, not rubbish
+          else useUI.getState().toggleClutter(c.id);
         }}
         onPointerOver={(e) => { e.stopPropagation(); setCursor('pointer'); }}
         onPointerOut={() => setCursor('auto')}
       >
         <Model file={clutterById[c.assetId].file} />
       </group>
+      {c.stuff && <SortTag parcel={c.stuff.kind === 'parcel'} seed={c.spot.x * 7 + c.spot.z} />}
       {selected && (
         <mesh rotation-x={-Math.PI / 2} position={[0, 0.01, 0]} raycast={() => null}>
           <ringGeometry args={[0.3, 0.38, 40]} />
@@ -276,6 +278,40 @@ function ClutterPiece({ c, selected }) {
         </mesh>
       )}
     </group>
+  );
+}
+
+/** A little floating tag over things you can sort: "?" for move-in stuff, a box for new parcels. */
+const tagTextures = {};
+function tagTexture(parcel) {
+  const key = parcel ? 'parcel' : 'stuff';
+  if (tagTextures[key]) return tagTextures[key];
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d');
+  x.fillStyle = 'rgba(60,40,30,0.18)';
+  x.beginPath(); x.arc(64, 68, 50, 0, Math.PI * 2); x.fill();
+  x.fillStyle = parcel ? '#F3DDD9' : '#FFFDF8';
+  x.beginPath(); x.arc(64, 62, 50, 0, Math.PI * 2); x.fill();
+  x.lineWidth = 6; x.strokeStyle = '#D6B4B0'; x.stroke();
+  x.fillStyle = '#5B4339';
+  x.font = parcel ? '56px sans-serif' : 'bold 64px sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(parcel ? '📦' : '?', 64, parcel ? 66 : 66);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return (tagTextures[key] = t);
+}
+function SortTag({ parcel, seed }) {
+  const ref = useRef();
+  const map = useMemo(() => tagTexture(parcel), [parcel]);
+  useFrame(({ clock }) => {
+    if (ref.current) ref.current.position.y = 0.62 + Math.sin(clock.elapsedTime * 2.2 + seed) * 0.04;
+  });
+  return (
+    <sprite ref={ref} scale={[0.28, 0.28, 0.28]} position={[0, 0.62, 0]} raycast={() => null}>
+      <spriteMaterial map={map} transparent depthWrite={false} />
+    </sprite>
   );
 }
 
