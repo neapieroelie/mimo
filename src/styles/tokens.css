@@ -1,0 +1,78 @@
+/*
+ * Mimo design tokens — taken from Angel's Figma variables
+ * (file "mockup", page "Design", collections Primitives / Semantic).
+ * Update values HERE only.
+ */
+:root {
+  /* Primitives (Figma) */
+  --oat-milk: #F7F2EB;
+  --rose-milk: #D6B4B0;
+  --honey-butter: #E4D3A5;
+  --soft-sage: #B6C1A8;
+  --morning-mist: #B4C2CB;
+  --lilac-haze: #C6BCCB;
+  --warm-cocoa: #75695C;
+  --dark-cocoa: #51483F;
+  --porcelain: #FFFDF8;
+  --warm-linen: #DED5C5;
+  --mist-pressed: #7F8C94; /* Start Button :hover fill in Figma */
+
+  /* Semantic (Figma) */
+  --text-primary: var(--dark-cocoa);
+  --text-secondary: var(--warm-cocoa);
+
+  /* App semantics built on the primitives */
+  --bg: var(--warm-linen);
+  --text: var(--text-primary);
+  --text-muted: var(--text-secondary);
+  --surface: var(--porcelain);
+  --paper: var(--oat-milk);
+  --accent: var(--rose-milk);
+  --positive: var(--soft-sage);
+  --positive-text: #3C4733; /* derived: ≥4.5:1 on Soft Sage */
+  --excess: var(--honey-butter);
+  --excess-text: #5A4A1E;   /* derived: ≥4.5:1 on Honey Butter */
+  --unclear: var(--lilac-haze);
+  --info: var(--morning-mist);
+  --oat-deep: #EFE7DC;      /* derived tint for wells/hover */
+  --line: rgba(81, 72, 63, 0.16);
+  --dash: var(--dark-cocoa);
+  --shadow: 0 6px 24px rgba(81, 72, 63, 0.14);
+  --shadow-sm: 0 2px 8px rgba(81, 72, 63, 0.10);
+  --book-shadow: 0 4px 2px rgba(0, 0, 0, 0.45);   /* Bool modal drop shadow */
+  --page-shadow: 0 4px 4px rgba(0, 0, 0, 0.25);
+
+  /* Type — Figma "Type hierarchy" */
+  --font-display: 'Fredoka', 'Figtree', system-ui, sans-serif;
+  --font-body: 'Figtree', system-ui, sans-serif;
+  --fs-display: 48px;  /* Display | Fredoka Medium */
+  --fs-h1: 32px;       /* H1 | Fredoka Medium */
+  --fs-h2: 24px;       /* H2 | Fredoka Medium */
+  --fs-h3: 20px;       /* H3 | Fredoka Medium */
+  --fs-body-lg: 18px;  /* Body / Large | Figtree Regular */
+  --fs-md: 16px;       /* Body / Default | Figtree Regular */
+  --fs-sm: 14px;       /* Body / Small | Figtree Regular */
+  --fs-btn-lg: 18px;   /* Button / Large | Figtree SemiBold */
+  --fs-btn: 16px;      /* Button / Default | Figtree SemiBold */
+  --fs-label: 14px;    /* Label | Figtree Medium */
+  --fs-xs: 12px;       /* Caption | Figtree Medium */
+  --fs-xp: 20px;       /* Numbers / XP | Fredoka Medium */
+  /* legacy aliases used by older components */
+  --fs-lg: var(--fs-h3);
+  --fs-xl: var(--fs-h2);
+  --fs-xxl: 34px;
+
+  /* Shape & space */
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 24px;
+  --r-tile: 26px;     /* shop item tile */
+  --r-page: 36.845px; /* notebook pages */
+  --r-pill: 999px;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+}

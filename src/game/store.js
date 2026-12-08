@@ -1,0 +1,291 @@
+// Saved game state (persisted to localStorage). Gameplay rules live in ./logic.
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { STARTING_ROOM, STARTING_OUTFIT } from '../config/progression.js';
+import { clothingById } from '../config/assets.js';
+import { levelForPoints, levelsGained, pointsForAssessment, cleaningCost, unlockedAt } from './logic/progression.js';
+import { pickClutter, findClutterSpot, relocateCovered, hashString } from './logic/clutter.js';
+import { resolvePlacement, dependents, fromCell } from './logic/placement.js'; // eslint-disable-line no-unused-vars
+import { turn, unturn } from './logic/shapes.js';
+import { furnitureById } from '../config/assets.js';
+import { actorPositions } from './logic/actors.js';
+import { CLUTTER } from '../config/progression.js';
+import { START_ROOM, roomById } from '../config/rooms.js';
+import { isRoomUnlocked, doorwaysFor, geomFor, activateRoom, fitToRoom } from './logic/rooms.js';
+
+/** What clutter must avoid in a room: where the character and pet stand, and the doorways. */
+const keepClear = (placed, roomId) => ({ points: actorPositions(placed, geomFor(roomId)).points, rects: doorwaysFor(roomId).rects });
+
+export const SAVE_KEY = 'mimo-save-v1';
+const uid = (p = 'p') => `${p}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+
+/**
+ * Put a layout into a room, skipping anything that doesn't fit (or, with
+ * `skipExisting`, that the room already has). Returns the new `placed` list.
+ */
+function furnish(placed, layout, roomId, { skipExisting = false } = {}) {
+  const out = [...placed];
+  const room = geomFor(roomId);
+  const doorways = doorwaysFor(roomId);
+  const have = new Set(placed.map((p) => p.itemId));
+  for (const s of layout) {
+    if (skipExisting && have.has(s.itemId)) continue;
+    let opts = { pos: s.pos, deg: s.deg || 0, wall: s.wall, along: s.along };
+    if (s.on) {
+      // decor on another item of the layout: aim at a spot on its top
+      const host = out.find((p) => p.itemId === s.on && p.layer === 'floor');
+      if (!host) continue;
+      const [lx, lz] = turn(s.local || [0, 0], host.deg || 0);
+      opts = { pos: [host.pos[0] + lx, host.pos[1] + lz], deg: (host.deg || 0) + (s.deg || 0) };
+    }
+    const res = resolvePlacement(out, s.itemId, { ...opts, doorways }, room);
+    if (!res.valid) continue;
+    out.push({ uid: uid(), ...res.placement });
+  }
+  return out;
+}
+
+/** Saves before v5 used 1 m cells and quarter turns: convert to positions and degrees. */
+function fromCells(placed) {
+  const byUid = Object.fromEntries(placed.map((p) => [p.uid, p]));
+  const out = [];
+  for (const p of placed) {
+    if (p.pos || p.along != null || p.local) { out.push(p); continue; }
+    const { uid: id, itemId, layer } = p;
+    if (layer === 'wall') { out.push({ uid: id, itemId, layer, wall: p.wall, along: (p.cell?.[0] ?? 0) + 0.5 }); continue; }
+    if (layer === 'surface') {
+      const host = byUid[p.surfaceOf];
+      const hostItem = host && furnitureById[host.itemId];
+      if (!host || !hostItem) continue;
+      const hp = fromCell(host.itemId, host.cell, host.rot || 0);
+      const hr = hp.deg * (Math.PI / 180);
+      const f = (host.rot || 0) % 2 ? [hostItem.footprint[1], hostItem.footprint[0]] : hostItem.footprint;
+      const reach = Math.min(f[0], f[1]) / 2 - 0.15;
+      const oz = Math.max(-reach, Math.min(reach, hostItem.surface?.z || 0));
+      const at = [p.cell[0] + 0.5 + oz * Math.sin(hr), p.cell[1] + 0.5 + oz * Math.cos(hr)];
+      out.push({ uid: id, itemId, layer, surfaceOf: p.surfaceOf, local: unturn([at[0] - hp.pos[0], at[1] - hp.pos[1]], hp.deg), deg: ((p.rot || 0) * 90 - hp.deg + 360) % 360 });
+      continue;
+    }
+    out.push({ uid: id, itemId, layer, ...fromCell(itemId, p.cell, p.rot || 0) });
+  }
+  return out;
+}
+/** What a room looks like the first time you walk in. */
+const startingLayout = (roomId) => [...(roomId === START_ROOM ? STARTING_ROOM : []), ...(roomById[roomId]?.basics || [])];
+
+const previews = new Map();
+/** A room's furniture for showing it from next door: its saved layout, or how it will look when it opens. */
+export function roomLayoutFor(roomId) {
+  const s = useGame.getState();
+  if (roomId === s.currentRoom) return s.placed;
+  if (s.roomData[roomId]) return s.roomData[roomId].placed;
+  if (!previews.has(roomId)) previews.set(roomId, furnish([], startingLayout(roomId), roomId));
+  return previews.get(roomId);
+}
+
+function startingRoom() {
+  return furnish([], startingLayout(START_ROOM), START_ROOM);
+}
+
+const initialState = () => ({
+  initialized: true,
+  lifetimePoints: 0,
+  availablePoints: 0,
+  lastSeenLevel: 1,
+  /** The room you're in. `placed` and `clutter` always hold THIS room's things. */
+  currentRoom: START_ROOM,
+  placed: startingRoom(),
+  clutter: [],
+  /** The other rooms' things, kept while you're elsewhere: { [roomId]: { placed, clutter } } */
+  roomData: {},
+  /** Items put away when doors were added to an old save (shown once as a toast). */
+  doorwayNotice: 0,
+  outfit: { ...STARTING_OUTFIT },
+  purchases: [],
+  fingerprints: [],
+  imageHashes: [],
+});
+
+export const useGame = create(
+  persist(
+    (set, get) => ({
+      ...initialState(),
+
+      // ── Journal ─────────────────────────────────────────
+      isDuplicate({ fingerprint, imageHash }) {
+        const { fingerprints, imageHashes, purchases } = get();
+        if (fingerprint && fingerprints.includes(fingerprint)) return purchases.find((p) => p.fingerprint === fingerprint) || true;
+        if (imageHash && imageHashes.includes(imageHash)) return purchases.find((p) => p.imageHash === imageHash) || true;
+        return false;
+      },
+
+      /**
+       * Apply a confirmed assessment. Idempotent per receipt fingerprint:
+       * a duplicate never awards points or clutter twice.
+       */
+      applyAssessment({ receipt, items, overallMessage, aiMode, fingerprint, imageHash }) {
+        const state = get();
+        if (state.isDuplicate({ fingerprint, imageHash })) return { duplicate: true };
+
+        const pts = pointsForAssessment(items);
+        const excess = items.filter((i) => i.verdict === 'excess');
+        const seed = hashString(fingerprint + Date.now());
+        const roomSpace = Math.max(0, CLUTTER.maxPiecesInRoom - state.clutter.length);
+        const assetIds = pickClutter(excess, seed).slice(0, roomSpace);
+        const purchaseId = uid('buy');
+        let clutter = state.clutter;
+        const avoid = keepClear(state.placed, state.currentRoom);
+        const added = [];
+        assetIds.forEach((assetId, n) => {
+          const id = uid('mess');
+          const spot = findClutterSpot(state.placed, clutter, avoid, seed + n * 97);
+          const piece = { id, assetId, spot, sourcePurchaseId: purchaseId, createdAt: Date.now() };
+          clutter = [...clutter, piece];
+          added.push(piece);
+        });
+
+        const before = state.lifetimePoints;
+        const after = before + pts.total;
+        const purchase = {
+          id: purchaseId,
+          createdAt: Date.now(),
+          store: receipt.store,
+          date: receipt.date,
+          currency: receipt.currency,
+          total: receipt.total,
+          items: items.map(({ id, name, quantity, price, category, reflection, verdict, explanation, factors, clarification }) => ({
+            id, name, quantity, price, category, reflection, verdict, explanation, factors, clarification,
+          })),
+          overallMessage,
+          aiMode,
+          pointsAwarded: pts.total,
+          clutterAdded: added.map((a) => a.assetId),
+          fingerprint,
+          imageHash: imageHash || null,
+        };
+        set({
+          lifetimePoints: after,
+          availablePoints: state.availablePoints + pts.total,
+          clutter,
+          purchases: [purchase, ...state.purchases],
+          fingerprints: [...state.fingerprints, fingerprint],
+          imageHashes: imageHash ? [...state.imageHashes, imageHash] : state.imageHashes,
+        });
+        return { duplicate: false, points: pts, clutterAdded: added, levelsGained: levelsGained(before, after), purchase };
+      },
+
+      markLevelSeen() {
+        set({ lastSeenLevel: levelForPoints(get().lifetimePoints) });
+      },
+
+      // ── Rooms ───────────────────────────────────────────
+      /** Walk through a door. New rooms start empty. Returns false if the room is still locked. */
+      switchRoom(roomId) {
+        const s = get();
+        if (!roomById[roomId] || roomId === s.currentRoom) return false;
+        if (!isRoomUnlocked(roomId, levelForPoints(s.lifetimePoints))) return false;
+        // first visit: the room comes with its basics
+        const next = s.roomData[roomId] || { placed: furnish([], startingLayout(roomId), roomId), clutter: [] };
+        const roomData = { ...s.roomData, [s.currentRoom]: { placed: s.placed, clutter: s.clutter } };
+        delete roomData[roomId];
+        activateRoom(roomId);
+        set({ currentRoom: roomId, placed: next.placed, clutter: next.clutter, roomData });
+        return true;
+      },
+      clearDoorwayNotice() { set({ doorwayNotice: 0 }); },
+
+      // ── Room ────────────────────────────────────────────
+      placeItem(placement) {
+        const p = { uid: uid(), ...placement };
+        set((s) => {
+          const placed = [...s.placed, p];
+          return { placed, clutter: relocateCovered(placed, s.clutter, keepClear(placed, s.currentRoom)) };
+        });
+        return p.uid;
+      },
+      moveItem(uidToMove, placement) {
+        set((s) => {
+          if (!s.placed.some((p) => p.uid === uidToMove)) return {};
+          // decor on top keeps its spot relative to the item, so it rides along
+          const placed = s.placed.map((p) => (p.uid === uidToMove ? { uid: p.uid, ...placement } : p));
+          return { placed, clutter: relocateCovered(placed, s.clutter, keepClear(placed, s.currentRoom)) };
+        });
+      },
+      removeItem(uidToRemove) {
+        set((s) => {
+          const deps = new Set(dependents(s.placed, uidToRemove).map((d) => d.uid));
+          return { placed: s.placed.filter((p) => p.uid !== uidToRemove && !deps.has(p.uid)) };
+        });
+      },
+
+      // ── Cleaning ───────────────────────────────────────
+      cleanClutter(ids) {
+        const s = get();
+        const pieces = s.clutter.filter((c) => ids.includes(c.id));
+        if (!pieces.length) return { ok: false, reason: 'nothing' };
+        const cost = cleaningCost(pieces, { all: pieces.length > 1 && pieces.length === s.clutter.length });
+        if (cost > s.availablePoints) return { ok: false, reason: 'points', cost };
+        set({ availablePoints: s.availablePoints - cost, clutter: s.clutter.filter((c) => !ids.includes(c.id)) });
+        return { ok: true, cost, removed: pieces.length };
+      },
+
+      // ── Character ──────────────────────────────────────
+      equip(clothingId) {
+        const c = clothingById[clothingId];
+        if (!c) return;
+        const { clothing } = unlockedAt(levelForPoints(get().lifetimePoints));
+        if (!clothing.has(clothingId)) return;
+        set((s) => ({ outfit: { ...s.outfit, [c.slot]: clothingId } }));
+      },
+      unequip(slot) {
+        set((s) => ({ outfit: { ...s.outfit, [slot]: null } }));
+      },
+
+      // ── Prototype tools (testing only) ─────────────────
+      devAddPoints(n) {
+        set((s) => ({ lifetimePoints: s.lifetimePoints + n, availablePoints: s.availablePoints + n }));
+      },
+      devAddClutter(n, category = 'other') {
+        const s = get();
+        const ids = pickClutter(Array.from({ length: n }, () => ({ category })), Date.now(), { ...CLUTTER, maxPiecesPerReceipt: n });
+        let clutter = s.clutter;
+        const avoid = keepClear(s.placed, s.currentRoom);
+        ids.slice(0, Math.max(0, CLUTTER.maxPiecesInRoom - clutter.length)).forEach((assetId, k) => {
+          clutter = [...clutter, { id: uid('mess'), assetId, spot: findClutterSpot(s.placed, clutter, avoid, Date.now() + k * 31), sourcePurchaseId: 'dev', createdAt: Date.now() }];
+        });
+        set({ clutter });
+      },
+      resetSave() {
+        activateRoom(START_ROOM);
+        set(initialState());
+      },
+    }),
+    {
+      name: SAVE_KEY,
+      version: 5,
+      storage: createJSONStorage(() => localStorage),
+      // Older saves: v1 had one room; v2–v4 had 6 × 6 m rooms on a 1 m grid.
+      // v5: rooms have their own sizes, furniture has free positions and angles.
+      // Convert, then put away whatever no longer fits (it stays in the Catalogue),
+      // add each visited room's basics where they fit, and re-home clutter.
+      migrate(persisted, version) {
+        if (!persisted || version >= 5) return persisted;
+        let state = version < 2 ? { ...persisted, currentRoom: START_ROOM, roomData: {} } : persisted;
+        let removed = 0;
+        const update = (roomId, data) => {
+          const fitted = fitToRoom(fromCells(data.placed || []), roomId);
+          removed += fitted.removed.length;
+          const placed = furnish(fitted.placed, roomById[roomId]?.basics || [], roomId, { skipExisting: true });
+          const clutter = relocateCovered(placed, data.clutter || [], keepClear(placed, roomId), geomFor(roomId));
+          return { ...data, placed, clutter };
+        };
+        const roomData = Object.fromEntries(Object.entries(state.roomData || {}).map(([id, d]) => [id, update(id, d)]));
+        const here = update(state.currentRoom || START_ROOM, { placed: state.placed, clutter: state.clutter });
+        return { ...state, currentRoom: state.currentRoom || START_ROOM, placed: here.placed, clutter: here.clutter, roomData, doorwayNotice: (state.doorwayNotice || 0) + removed };
+      },
+    },
+  ),
+);
+
+// the current room's size follows the saved room
+activateRoom(useGame.getState().currentRoom || START_ROOM);

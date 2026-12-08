@@ -1,0 +1,240 @@
+# Mimo · Mindful Moments — playable prototype
+
+A cozy, browser-based 3D room that grows with your real-life purchasing habits.
+Log a purchase in the **Journal**, explain why you bought it, get gentle AI
+feedback, earn points (or some clutter), level up, and decorate your room from
+the **Catalogue**.
+
+Built with **React Three Fiber** (Three.js), **Vite**, **Zustand** and a tiny
+**Express** proxy for the AI. All 3D models are the team’s own (Ava & Yoon).
+The UI follows Angel’s Figma ("mockup" file, Design page): logo, receipt-style
+menus, the notebook Journal and the shop Catalogue. See `docs/FIGMA_IMPLEMENTATION.md`.
+
+---
+
+## 1. Run it
+
+Requires **Node 20.6+**.
+
+```bash
+npm install
+npm run dev:all        # game on http://localhost:5173  +  AI proxy on :8787
+```
+
+- No API key yet? It still runs, in **Demo mode · simulated AI** (labelled in the
+  top-right corner and on every AI screen).
+- `npm run dev` runs the game alone (also demo mode).
+- `npm test` runs the rules tests (progression, placement, clutter, receipts, demo AI).
+- `npm start` builds and serves game + AI from one Node server (for hosting).
+
+## 2. Test the whole loop (≈3 minutes)
+
+1. The room loads behind Angel’s receipt-style start menu. **START GAME** drops you into it (bed, desk, plant, character and capybara).
+2. **receipts** (bottom) opens the Journal notebook. Use **Upload photo** (any image), the round **scan** button, or **Enter manually**. The coloured tabs on the notebook’s edge are the steps.
+   In demo mode the photo isn’t read: you get sample receipt data, clearly marked.
+3. **Check the details**: edit names, prices or categories, delete items, add items. Then **Looks right**.
+4. **Why did you buy it?** Type a reason, or tap the mic and speak (Chrome, Edge or Safari).
+   Try the brief’s examples: *“I needed to replace my old shoes because they were broken.”* or
+   *“I bought this because I was stressed.”*
+5. **Mimo’s thoughts**: each item is *Intentional*, *Excess spending* or *Needs a bit more context*
+   (answer the follow-up question). Use **Not quite right? Explain more** to correct it before anything happens.
+6. **Apply to my room**: points go up; excess items drop matching clutter (clothes piles for clothing,
+   takeaway for food, boxes for electronics…).
+7. Reach 40 points → **Level 2** celebration → **Catalogue** → place the Bean Couch. Placing snaps to a
+   **25 cm grid** and pulls things **flush against a wall** when they’re close. Turn with the rotate button or
+   **R** (45°), and **Q / E** (15°): any angle works. The tile under the ghost is the item’s real footprint
+   (red = can’t go there, with the reason in the toolbar).
+8. Tap furniture to **Move / Rotate 45° / Put away**. **Chairs tuck into tables and desks**: bring one close and
+   it snaps into a seat spot facing the table. Small decor sits anywhere on a table, shelf or desk top
+   and rides along when you move the table. The Wavy Frame hangs on either wall.
+9. **Tidy up**: tap clutter to select it or tidy the whole room; confirm the point cost.
+10. **Catalogue → Clothing** to dress the character. Reload the page: everything is saved.
+11. **Walk and jump.** Tap or click the floor to walk there (the character paths around furniture).
+    On a keyboard: **WASD** or the **arrow keys** walk relative to the camera, and **Space** jumps.
+    The round **jump** button (bottom right) works on touch screens. The capybara follows you.
+    Movement pauses while a panel, menu or placement is open.
+12. **Eyes view.** Press **V** (or the round **eyes** button) to see the room through your character’s eyes,
+    full screen. Drag to look around; **WASD** walks where you’re looking, **← →** turn, **Space** jumps,
+    and tapping the floor still walks there. On phones a joystick appears bottom left.
+    **V**, **Esc** or the ✕ button takes you back to the room view.
+13. **Rooms.** Every level opens a room: bedroom (1), bathroom (2), living room (3), kitchen (4), office (5).
+    The rooms form a house (like *Unpacking*): bathroom | bedroom on top, kitchen | living room | office below.
+    Only neighbours connect, one door each: bedroom ↔ bathroom, bedroom ↔ living room, living room ↔ kitchen,
+    living room ↔ office. Doors on the back and left walls are full doors; the front and right walls are cut
+    away (low walls) and their doors show as gaps with a sign. Tap a door (or walk into it) to go through.
+    Locked doors are greyed and say which level opens them. The **house map** (top left) shows the plan and
+    where you are; click a room to walk there (through other rooms if needed).
+    Each room opens **furnished with its basics** (bathroom: shower, sink + mirror, toilet, bathtub, bath mat;
+    kitchen: fridge, counters, sink, stove, jar shelf, table + chairs; living room: TV, sofa, armchair, rug,
+    low table, lamp; office: desk, chair, bookshelves, drawers, corkboard; bedroom: + nightstand, wardrobe).
+    Then each level adds a furniture set to decorate any room with, so by the last level the whole house is
+    yours. Furniture and clutter belong to the room they’re in. The level-up receipt has a **Walk to the …**
+    button for the new room. Clutter from a receipt lands in the room you’re in.
+
+**Settings** (gear, top right) opens the settings receipt: continue, credits, quit to the start menu, and volume.
+**Prototype panel** (bottom-right chip, or Settings → Prototype tools): add points, jump to max level, spawn clutter,
+reset the save. Testing tools only, not part of the game.
+
+Try logging the same receipt twice: the second time is blocked so it can’t award points again.
+
+## 3. AI setup (live receipt reading + assessment)
+
+The browser never sees the key. The Node proxy (`server/index.mjs`) calls Claude.
+
+1. Create an API key at <https://platform.claude.com> (Nea’s account or a team account; it’s billed per use).
+2. `cp .env.example .env` and set `ANTHROPIC_API_KEY=...`
+   (`ANTHROPIC_MODEL` defaults to `claude-sonnet-5-5`, which reads images).
+3. `npm run dev:all`. The corner chip changes to **Live AI**.
+
+| Endpoint | Does |
+|---|---|
+| `GET /api/ai/status` | tells the game whether live AI is available |
+| `POST /api/ai/receipt` | photo → store, date, items, prices, categories, total (structured via tool-use) |
+| `POST /api/ai/assess` | items + reflections + recent history → verdict, explanation, follow-up question |
+
+Prompts and output schemas live in `server/prompts.mjs`: edit tone and rules there, not in the UI.
+If the live call fails, the player sees an error with **Try again**, or can choose
+**Use demo feedback (simulated)**, which is labelled as such in the Journal history.
+
+**Privacy.** Photos are downscaled and re-encoded in the browser (which strips location data),
+sent once, and never stored, on the server or in the save. The prompt tells the model never to
+return card or account numbers, and the client also masks any long digit runs. Only store, date,
+items, prices, categories, reflections and verdicts are saved, on the player’s device (localStorage).
+A per-IP rate limit (30 requests/min) protects a shared link.
+
+## 4. Project structure
+
+```
+mimo/
+├─ public/assets/            ← the team’s GLBs, organised (see docs/ASSET_INVENTORY.md)
+│  ├─ furniture/set01..03/
+│  ├─ clutter/<category>/    (+ garbage_manifest.json)
+│  ├─ characters/avatar, characters/clothes
+│  └─ pets/capybara
+├─ source-assets/            ← supplied files not loaded at runtime (FBX rig, previews, builder .py, loose textures, old versions)
+├─ server/                   ← AI proxy (index.mjs) + prompts.mjs
+├─ src/
+│  ├─ config/                ← ✏️ EDIT HERE: assets.js · progression.js · room.js
+│  ├─ game/logic/            ← pure gameplay rules (no UI): progression, placement, clutter, receipts, actors
+│  ├─ game/store.js          ← saved state + actions
+│  ├─ ai/                    ← client.js (talks to proxy) · demo.js (simulated AI)
+│  ├─ scene/                 ← 3D: RoomScene, RoomShell (placeholder), Model, transforms, thumbnails
+│  ├─ ui/                    ← HUD, Journal, Catalogue, overlays, uiStore
+│  └─ styles/tokens.css      ← brand palette, type, radii (Angel: single source)
+├─ tests/                    ← npm test
+└─ docs/                     ← inventory, decisions, production checklist
+```
+
+Gameplay logic never imports UI, and UI never hard-codes rules or file paths.
+
+## 5. Replacing or adding assets
+
+**Swap a model:** drop the new `.glb` in `public/assets/...` and change its `file` path in
+`src/config/assets.js`. Keep the same conventions: metres, Y-up, origin on the floor (y = 0).
+
+**Add furniture:** add an entry to `FURNITURE` in `src/config/assets.js`:
+
+```js
+{ id: 'set04_lamp', name: 'Moon Lamp', set: 'set04', file: F('set04/set04_moon_lamp_1x1.glb'),
+  kind: 'floor',            // floor | rug | decor | wall
+  footprint: [1, 1],        // rough size in metres (the real shape is measured, see below)
+  surface: { height: 0.5, z: 0 },   // optional: decor can sit on top
+  light: { y: 1.2, color: '#ffe2b8' } } // optional glow
+```
+
+then run `node tools/measure-bounds.mjs` (measures every model’s real footprint into
+`src/config/itemBounds.js`, which collisions use) and list its id in a level’s `unlocks` in `src/config/progression.js`.
+Add `seat: true` to chairs and `tuck: true` to tables and desks a chair can slide under. Catalogue previews render
+automatically from the model; to use a designed thumbnail instead add `thumb: 'path.png'`.
+
+**Add clutter:** add to `CLUTTER_ITEMS` (with `size: small | medium | large` for cleaning cost) and to
+a pool in `CLUTTER.pools`. **Add clothing:** add to `CLOTHING` with its `slot` (top, bottom, shoes).
+It must be modelled in the avatar’s space, like the current pieces.
+
+**Room model:** set `PLACEHOLDERS.roomShell.file`. The floor top should be at y = 0, room centred on
+the origin, back wall at z = −3, left wall at x = −3 (6 × 6 m). Change `ROOM` in `src/config/room.js`
+if the size differs.
+
+**Brand / UI:** colours, type scale and radii are the Figma variables, in `src/styles/tokens.css`. Fonts are bundled
+locally (Fredoka, Figtree). Figma vector assets live in `src/assets/brand/`: re-export from Figma as SVG and overwrite
+the file to update one. Figma-based components are in `src/ui/brand/Brand.jsx` and `src/styles/brand.css`.
+A few small icons are still Lucide (see the checklist, B2).
+
+## 6. Tuning the rules
+
+Everything is in `src/config/progression.js`. **All values are temporary and await team approval**
+(see `docs/DECISIONS.md`): points per intentional item, reflection bonus, level thresholds and unlocks,
+clutter per excess item, caps, cleaning costs and the whole-room discount, starting room and outfit.
+`lifetimePoints` drives level and never decreases; `availablePoints` is spent on tidying.
+They are two numbers in one progression system, not two currencies.
+
+Rooms and the house: `src/config/rooms.js` (names, unlock level, colours, floor style, `HOUSE.plan` = where each
+room sits, `HOUSE.doors` = which rooms connect and where the door is on the shared wall, door sizes).
+The floor cell in front of each door is kept clear: furniture and floor decor can’t go there (rugs can).
+`npm test` checks the plan: rooms that share a door must touch, and every room is reachable in unlock order.
+
+## 7. Hosting
+
+**Live site: Vercel + Supabase.** Step-by-step in **[docs/DEPLOY.md](docs/DEPLOY.md)**: Vercel serves the game and
+runs the AI as server functions (`api/ai/*.js`), Supabase keeps each player’s save and counts daily AI use.
+Players start as a guest with a cloud save and can add their email (a sign-in link, no password) under
+**Settings → Your save** to keep it across devices.
+
+
+- **Static (demo mode only):** `npm run build` and upload `dist/` anywhere (GitHub Pages, Netlify).
+- **With live AI:** any Node host (Render, Railway, Fly.io): set `ANTHROPIC_API_KEY` as an
+  environment variable and run `npm start` (one server for game and API). Never put the key in
+  frontend env vars (`VITE_*`).
+- Camera and microphone need **HTTPS** (or localhost).
+- **Claude artifact (shared demo link):** `npm run build:artifact` builds a version that loads models
+  through `model-map.json` (the artifact host serves 3D models from its asset store at `/_blob/<id>`).
+  Inside that frame the camera and mic are blocked, so players use **Upload photo** and typing.
+
+## 8. Known bugs & limitations
+
+- **Placeholder room shell** and some Lucide icons (no team files yet). Set names are “Set 1–3”.
+- Screens without a mockup (HUD layout, inner Journal pages, placement and tidy bars, level-up) are built in the Figma style but need Angel’s review.
+- **No audio yet.** The volume slider in Settings saves a value for later.
+- **Temporary code rig.** The supplied GLB has no skeleton (the rig is a separate, unrigged FBX), so
+  `src/scene/autoRig.js` builds a 12-bone skeleton in code and skins the body and clothes by position.
+  Idle, walk and jump are procedural (`src/scene/Character.jsx`). Limits: elbows and knees bend by a
+  fixed blend, the sweater’s armpit stretches when the arms lift, and new clothing with a very
+  different shape may need its weights checked (`node tools/rigcheck.mjs <glb files>`).
+  It is a stand-in until the team supplies a skinned GLB (checklist C1–C3).
+- **Rooms, doors and the 26 room basics are code placeholders** (simple rounded shapes in the palette,
+  `src/scene/fixtures.js`). To swap in a team model, change the item’s `file` in `assets.js` from `proc:…` to the .glb.
+  Old saves become the bedroom; anything standing where a door now is gets put away once (a toast says how many).
+- **Room sizes and the house plan are placeholders** (bathroom 3 × 4 m, bedroom 6 × 5, living room 7 × 5,
+  kitchen 4 × 4, office 4 × 4). The bathroom still connects to the bedroom only (checklist G13).
+- **Open kitchen**: the kitchen and living room share a breakfast bar with a walk-through gap at one end.
+  Over the bar you see the other room through a frosted veil (`OPEN_PLAN.veilOpacity` in `rooms.js`); you go in
+  through the gap, like a door. From the kitchen’s room view the bar is on the cut-away side, so there’s no veil there.
+- **Eyes view** draws placeholder front and right walls and a ceiling (the diorama has only two walls), in the
+  same colours. Mouse look is click-and-drag, not pointer lock. Browser fullscreen is skipped where the page
+  is embedded and fullscreen isn’t allowed (as in the Claude demo): the view still fills the page.
+  The camera sits at 1.25 m (above the 0.9 m avatar’s real eyes, which felt too short): `EYES.height` in `src/config/room.js`.
+- Walking uses the furniture’s real shapes and a 25 cm route grid; the body needs about 45 cm to pass.
+  Jumping is visual only (you can’t jump onto furniture).
+- **Voice input** uses the browser’s Web Speech API: Chrome, Edge and Safari only (Firefox falls back to typing).
+  Chrome sends the audio to its speech service.
+- **Demo mode can’t read photos.** It cycles through 4 sample receipts. Logging the same unchanged sample
+  twice on the same day is (correctly) blocked as a duplicate.
+- **Save is per browser** (localStorage). No accounts or sync. Clearing site data resets progress.
+- Collisions are boxes: a round table’s corners count, and an L-shaped couch blocks its whole square.
+- Seat spots ignore walls when offered (a spot against a wall is skipped because it doesn’t fit).
+- First load is about 18 MB of models (capybara 5 MB). See the performance notes in the checklist.
+- Very small screens: toolbars wrap onto two lines. Tested at 390 px and 1400 px wide only.
+- Tested in headless Chrome. Not yet tested on real iOS or Android, or in Safari or Firefox.
+- In the hosted Claude-artifact demo, camera and microphone are blocked by the frame (upload and typing still work), and the AI is always demo mode.
+
+## 9. Recommended next steps
+
+1. **Team approval** of the numbers in `progression.js` and the clutter-to-category mapping.
+2. **Room shell model** from Ava/Yoon. Then replace the placeholder logo and icons with Angel’s files.
+3. **Skinned character GLB** with idle/walk/jump/happy/sad clips; clothes weighted to the same skeleton.
+   Swapping it in replaces `autoRig.js` and the procedural poses; movement and controls stay the same.
+4. Real-device testing of camera, mic and touch placement. Then a short playtest with 3–5 people.
+5. **Optimise assets** (KTX2/WebP textures, Draco/Meshopt geometry) to cut load time.
+6. Optional: named furniture sets with lore, a pet interaction, accessibility pass (screen-reader labels for 3D objects).
+
+See `docs/PRODUCTION_CHECKLIST.md` for the full list of what’s still needed, by owner.

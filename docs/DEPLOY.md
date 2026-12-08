@@ -1,0 +1,72 @@
+# Putting Mimo online (GitHub → Vercel, saves in Supabase)
+
+**What runs where**
+
+- **Vercel** hosts the game (the `vite build` output) and runs the AI as server functions (`api/ai/*.js`,
+  sharing `server/ai.mjs` with the local Express server). The Anthropic key lives only in Vercel's settings.
+- **Supabase** keeps each player's save (`saves` table) and signs players in. Everyone starts as a
+  **guest** (anonymous sign-in) and can add an email later. It also counts AI use (`ai_usage` + `use_ai()`)
+  so one player, or a shared link, can't run up the bill: `AI_DAILY_LIMIT` checks per player per day,
+  `AI_GLOBAL_DAILY_LIMIT` for everyone.
+- The game still saves in the browser first; the cloud copy follows a second or two later. Without the
+  Supabase settings it simply runs browser-only, as before.
+
+## 1. Supabase (database + sign-in)
+
+1. Create a project at supabase.com (the free plan is enough). Region: closest to your players.
+2. **SQL editor** → run `supabase/migrations/001_mimo_saves_and_ai_limits.sql`.
+3. **Authentication → Sign In / Providers**: turn on **Allow anonymous sign-ins**. Email is on by default.
+4. **Authentication → URL Configuration**: set **Site URL** to your Vercel address (e.g.
+   `https://mimo-xyz.vercel.app`) and add it under **Redirect URLs** (also `http://localhost:5173` for local work).
+   Email links come back here.
+5. **Project Settings → API** (or **API Keys**): copy the **Project URL**, the **anon / publishable** key and
+   the **service_role / secret** key. The service key bypasses all security: it only ever goes in Vercel's
+   server settings, never in code or a `VITE_` variable.
+6. Optional: anonymous sign-ins can be abused by bots. Supabase lets you turn on CAPTCHA (Authentication →
+   Attack Protection) if that ever happens.
+
+## 2. Vercel (the live site)
+
+1. vercel.com → **Add New… → Project** → import the GitHub repo `neapieroelie/mimo`
+   (give Vercel access to it when asked). Framework: Vite is detected; `vercel.json` sets the rest.
+2. **Environment Variables** (Production and Preview):
+
+   | Name | Value |
+   |---|---|
+   | `ANTHROPIC_API_KEY` | your Anthropic key |
+   | `ANTHROPIC_MODEL` | `claude-sonnet-5-5` |
+   | `AI_DAILY_LIMIT` | `20` (AI checks per player per day) |
+   | `AI_GLOBAL_DAILY_LIMIT` | `300` (for everyone, per day) |
+   | `VITE_SUPABASE_URL` | Supabase Project URL |
+   | `VITE_SUPABASE_ANON_KEY` | Supabase anon / publishable key |
+   | `SUPABASE_URL` | Supabase Project URL (same as above) |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service_role / secret key |
+
+3. **Deploy**. Every push to `main` redeploys; other branches get preview links.
+4. Back in Supabase, put the final Vercel address in the URL Configuration (step 1.4).
+
+On Vercel the live AI only switches on when **both** the Anthropic key and the Supabase server settings are
+there (so the daily limits always apply). Without them, the game shows demo mode.
+
+## 3. Check it
+
+- Open the site → **Settings → Your save** should say *Saved to the cloud · Guest*.
+- Play a bit, reload: progress is still there. In Supabase → Table editor → `saves` there's one row.
+- **Add my email** → open the link → the page says your email. On another browser:
+  **Your save → Use my save here** → open the link there → same room.
+- Log a receipt: the result says **Live AI**. Supabase → `ai_usage` counts it.
+
+## Costs
+
+- Supabase free plan: 500 MB database, 50,000 monthly active users. A save is a few KB.
+- Vercel Hobby: free for personal, non-commercial projects. A team project for school is fine; if Mimo ever
+  becomes commercial it needs a Pro plan.
+- Anthropic: pay per use. Each receipt read or assessment is one call. The daily limits cap it:
+  20 per player and 300 overall per day by default. Set a monthly spend limit in the Anthropic console too.
+
+## Privacy
+
+Saves include each player's purchases and reflections. Row-level security means a player can only read
+and write their own save; the AI usage table can only be touched by the server. Receipt photos are sent to
+the AI and never stored. If you collect real players' data beyond your team, add a short privacy note
+(what's stored, where, and how to delete it: deleting the Supabase user deletes their save).

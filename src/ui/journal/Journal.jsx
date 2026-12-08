@@ -1,0 +1,745 @@
+// Journal — Angel's "Bool modal" notebook (Figma 120:1403, screen "Recpt Bool").
+// Five coloured tab markers are the steps; finished steps flip to the left edge.
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import {
+  Camera, PenLine, Plus, Trash2, Mic, MicOff, Sparkles, Leaf, Package, ImageUp,
+  AlertCircle, RefreshCw, CheckCircle2, HelpCircle, ShieldCheck, MessageCircle,
+} from 'lucide-react';
+import { useGame } from '../../game/store.js';
+import { useUI } from '../uiStore.js';
+import { PURCHASE_CATEGORIES } from '../../config/progression.js';
+import { readReceipt, assessPurchase, historyForAI } from '../../ai/client.js';
+import { normalizeReceipt, normalizeItem, receiptFingerprint, hashBytes, itemsTotal, formatMoney, todayLocal } from '../../game/logic/receipts.js';
+import { pointsForAssessment } from '../../game/logic/progression.js';
+import { useVoice, micExplained, setMicExplained } from './useVoice.js';
+import { Notebook, Rule } from '../brand/Brand.jsx';
+
+const STEPS = [
+  { id: 'add', color: 'rose-milk', label: 'Add a receipt' },
+  { id: 'review', color: 'honey-butter', label: 'Check the details' },
+  { id: 'reflect', color: 'soft-sage', label: 'Why did you buy it?' },
+  { id: 'feedback', color: 'morning-mist', label: 'Mimo’s thoughts' },
+  { id: 'history', color: 'lilac-haze', label: 'Past receipts' },
+];
+const STEP_OF = {
+  home: 'add', camera: 'add', processing: 'add', 'scan-failed': 'add', duplicate: 'add',
+  review: 'review', reflect: 'reflect', assessing: 'feedback', assessment: 'feedback', result: 'feedback',
+  history: 'history', entry: 'history',
+};
+const VERDICT = {
+  intentional: { label: 'Intentional', icon: CheckCircle2 },
+  excess: { label: 'Excess spending', icon: Package },
+  unclear: { label: 'Needs a bit more context', icon: HelpCircle },
+};
+const catLabel = (id) => PURCHASE_CATEGORIES.find((c) => c.id === id)?.label || 'Other';
+const blankReceipt = () => ({ store: '', date: todayLocal(), currency: 'CAD', total: 0, items: [normalizeItem({ name: '', category: 'other' })] });
+
+function useNarrow() {
+  const q = '(max-width: 760px)';
+  const [narrow, setNarrow] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const on = () => setNarrow(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return narrow;
+}
+
+export default function Journal() {
+  const j = useUI((s) => s.journal);
+  const set = useUI((s) => s.setJournal);
+  const narrow = useNarrow();
+  const close = () => useUI.getState().closePanel();
+  const step = STEP_OF[j.view] || 'add';
+  const busy = j.view === 'processing' || j.view === 'assessing';
+
+  const reached = ['add', 'history'];
+  if (j.receipt) reached.push('review');
+  if (j.fingerprint) reached.push('reflect');
+  if (j.assessment || j.result) reached.push('feedback');
+  const go = (id) => {
+    if (busy) return;
+    const view = { add: j.result ? 'home' : (j.view === 'camera' ? 'camera' : 'home'), review: 'review', reflect: 'reflect', feedback: j.result ? 'result' : 'assessment', history: 'history' }[id];
+    set({ view });
+  };
+
+  const View = VIEWS[j.view] || VIEWS.home;
+  const book = { steps: STEPS, active: step, reached: busy ? [step] : reached, onSelect: go, onClose: close, labelledBy: 'journal-title', narrow };
+
+  return (
+    <div className="book-layer">
+      <div className="scrim" onClick={close} />
+      <BookCtx.Provider value={book}><View /></BookCtx.Provider>
+    </div>
+  );
+}
+
+const BookCtx = createContext(null);
+/** Each view returns {left, right, footer}; this wraps it as its own component so hooks stay stable. */
+function asView(fn) {
+  return function JournalView() {
+    const { narrow, ...nb } = useContext(BookCtx);
+    const { left, right, footer } = fn();
+    return (
+      <Notebook
+        {...nb}
+        left={narrow ? null : left}
+        right={narrow ? <>{left}<div style={{ height: 20 }} />{right}</> : right}
+        footer={footer}
+      />
+    );
+  };
+}
+
+/* ── Shared bits ─────────────────────────────────────── */
+function PageTitle({ kicker, children, id = 'journal-title' }) {
+  return (
+    <div className="page-title">
+      {kicker && <span className="page-kicker">{kicker}</span>}
+      <h2 id={id}>{children}</h2>
+      <Rule />
+    </div>
+  );
+}
+
+function Loading({ text }) {
+  return (
+    <div className="loader" style={{ height: '100%', alignContent: 'center' }}>
+      <div className="loader-dots" aria-hidden><span /><span /><span /></div>
+      <p className="muted">{text}</p>
+    </div>
+  );
+}
+
+function DemoNotice({ compact }) {
+  const live = useUI((s) => s.aiStatus.live);
+  if (live) return null;
+  return (
+    <div className="notice demo small" role="note">
+      <Sparkles size={18} aria-hidden style={{ flex: 'none' }} />
+      <span>
+        <strong>Demo mode, simulated AI.</strong>{' '}
+        {compact ? 'No AI service is connected.' : 'No AI service is connected, so receipt reading uses sample data and feedback comes from simple keyword rules. Add an API key on the server for real AI.'}
+      </span>
+    </div>
+  );
+}
+
+const HistoryComp = asView(HistoryView);
+const VIEWS = {
+  home: asView(HomeView),
+  camera: asView(CameraView),
+  processing: asView(ProcessingView),
+  'scan-failed': asView(ScanFailedView),
+  duplicate: asView(DuplicateView),
+  review: asView(ReviewView),
+  reflect: asView(ReflectView),
+  assessing: asView(AssessingView),
+  assessment: asView(AssessmentView),
+  result: asView(ResultView),
+  history: HistoryComp,
+  entry: HistoryComp,
+};
+
+/* ── 1. Add a receipt (rose) — Figma "Recpt Bool" ────── */
+function HomeView() {
+  const set = useUI((s) => s.setJournal);
+  const fileRef = useRef();
+  const [drag, setDrag] = useState(false);
+  const startManual = () => set({
+    view: 'review', source: 'manual', preview: null, imageHash: null, scanNote: null, scanMode: null,
+    receipt: blankReceipt(), assessment: null, assessError: null, sharedReflection: false, fingerprint: null, result: null,
+  });
+  const pick = (f) => { if (f) processImage(f, 'upload'); };
+  return {
+    left: (
+      <>
+        <PageTitle kicker="step 1 of 4">Upload receipt</PageTitle>
+        <p className="muted" style={{ marginBottom: 18 }}>Log something you bought in real life, then take a moment to think about why.</p>
+        <button
+          className={`dropzone ${drag ? 'drag' : ''}`}
+          onClick={() => fileRef.current?.click()}
+          onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+          onDragLeave={() => setDrag(false)}
+          onDrop={(e) => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files?.[0]); }}
+        >
+          <ImageUp size={28} aria-hidden />
+          <strong>Upload photo</strong>
+          <span className="xs muted">or drop a receipt image here</span>
+        </button>
+        <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; pick(f); }} />
+        <div className="rule-cap" style={{ margin: '18px 0' }}><hr className="rule" /><span style={{ fontSize: 12 }}>or</span><hr className="rule" /></div>
+        <button className="btn btn-block" onClick={startManual}><PenLine size={18} /> Enter manually</button>
+        <p className="xs muted row" style={{ gap: 6, marginTop: 18 }}><ShieldCheck size={14} /> Receipt photos aren’t saved. Mimo keeps only the store, date, items and prices.</p>
+      </>
+    ),
+    right: (
+      <div style={{ display: 'grid', justifyItems: 'center', alignContent: 'center', gap: 18, minHeight: '100%', textAlign: 'center' }}>
+        <button className="shutter" onClick={() => set({ view: 'camera' })} aria-label="Scan receipt with camera">
+          <Camera size={44} color="#FFFDF8" aria-hidden />
+        </button>
+        <div>
+          <h3>Scan receipt</h3>
+          <p className="small muted">Use your camera to photograph a paper receipt.</p>
+        </div>
+        <div style={{ maxWidth: 360 }}><DemoNotice /></div>
+      </div>
+    ),
+  };
+}
+
+/** Shared by camera + upload: hash → AI read → review. */
+async function processImage(file, source) {
+  const ui = useUI.getState();
+  const preview = URL.createObjectURL(file);
+  ui.setJournal({ view: 'processing', source, preview, receipt: null, assessment: null, assessError: null, sharedReflection: false, scanNote: null, scanMode: null, fingerprint: null, result: null });
+  try {
+    const imageHash = await hashBytes(await file.arrayBuffer());
+    const dup = useGame.getState().isDuplicate({ imageHash });
+    if (dup) {
+      ui.setJournal({ view: 'duplicate', imageHash, duplicateOf: dup.id || null });
+      return;
+    }
+    const res = await readReceipt(file);
+    if (!res.readable || !res.items?.length) {
+      ui.setJournal({ view: 'scan-failed', scanNote: res.issue || 'I couldn’t find any items on that image.', imageHash });
+      return;
+    }
+    ui.setJournal({ view: 'review', imageHash, receipt: normalizeReceipt(res), scanNote: res.issue || null, scanMode: res.mode });
+  } catch (e) {
+    ui.setJournal({ view: 'scan-failed', scanNote: e.message || 'Something went wrong reading the receipt.' });
+  }
+}
+
+function CameraView() {
+  const [state, setState] = useState('ask'); // ask | starting | live | denied
+  const video = useRef();
+  const stream = useRef();
+  const fallbackRef = useRef();
+  const supported = !!navigator.mediaDevices?.getUserMedia;
+  useEffect(() => () => stream.current?.getTracks().forEach((t) => t.stop()), []);
+
+  const start = async () => {
+    setState('starting');
+    try {
+      stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      video.current.srcObject = stream.current;
+      await video.current.play();
+      setState('live');
+    } catch {
+      setState('denied');
+    }
+  };
+  const capture = () => {
+    const v = video.current;
+    const c = document.createElement('canvas');
+    c.width = v.videoWidth;
+    c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+    stream.current?.getTracks().forEach((t) => t.stop());
+    c.toBlob((blob) => blob && processImage(new File([blob], 'receipt.jpg', { type: 'image/jpeg' }), 'camera'), 'image/jpeg', 0.9);
+  };
+  const back = () => useUI.getState().setJournal({ view: 'home' });
+
+  return {
+    left: (
+      <>
+        <PageTitle kicker="step 1 of 4">Scan receipt</PageTitle>
+        {state === 'denied'
+          ? <div className="notice bad small"><AlertCircle size={18} style={{ flex: 'none' }} /><span>Camera access wasn’t allowed. You can upload a photo or enter the purchase by hand instead.</span></div>
+          : <p className="muted">Mimo would like to use your camera, only to photograph your receipt. The photo is read once and then thrown away. Your browser will ask you to confirm.</p>}
+        {!supported && <div className="notice warn small" style={{ marginTop: 12 }}>This browser can’t open the camera here. Use your phone’s camera app instead.</div>}
+        <p className="small muted" style={{ marginTop: 16 }}>Tip: lay the receipt flat in good light, with the whole thing in the frame.</p>
+      </>
+    ),
+    right: (
+      <>
+        <div className="camera-box" style={{ display: state === 'live' || state === 'starting' ? 'block' : 'none' }}>
+          <video ref={video} playsInline muted />
+          <div className="camera-frame" />
+        </div>
+        {state !== 'live' && state !== 'starting' && (
+          <div style={{ display: 'grid', placeItems: 'center', minHeight: '100%' }}>
+            <span className="shutter" aria-hidden style={{ cursor: 'default' }}><Camera size={44} color="#FFFDF8" /></span>
+          </div>
+        )}
+        <input ref={fallbackRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) processImage(f, 'camera'); }} />
+      </>
+    ),
+    footer: state === 'live'
+      ? <button className="btn btn-primary" onClick={capture}><Camera size={18} /> Take photo</button>
+      : state === 'denied' || !supported
+        ? <><button className="btn btn-ghost" onClick={back}>Other options</button><button className="btn btn-primary" onClick={() => fallbackRef.current?.click()}><Camera size={18} /> Use camera app</button></>
+        : <><button className="btn btn-ghost" onClick={back}>Not now</button><button className="btn btn-primary" onClick={start} disabled={state === 'starting'}>Allow camera</button></>,
+  };
+}
+
+function ProcessingView() {
+  const j = useUI((s) => s.journal);
+  return {
+    left: (
+      <>
+        <PageTitle kicker="step 1 of 4">Reading your receipt</PageTitle>
+        {j.preview && <img src={j.preview} alt="Your receipt photo" className="receipt-thumb" style={{ width: 140, height: 190 }} />}
+      </>
+    ),
+    right: <Loading text="Picking out store, date and items…" />,
+  };
+}
+
+function ScanFailedView() {
+  const j = useUI((s) => s.journal);
+  const set = useUI((s) => s.setJournal);
+  return {
+    left: (
+      <>
+        <PageTitle kicker="step 1 of 4">Couldn’t read that</PageTitle>
+        <div className="notice bad"><AlertCircle size={20} style={{ flex: 'none' }} /><span>{j.scanNote}</span></div>
+        <p className="small muted" style={{ marginTop: 14 }}>Try a flatter, brighter photo with the whole receipt in frame, or type the items in yourself.</p>
+      </>
+    ),
+    right: j.preview ? <img src={j.preview} alt="Your receipt photo" className="receipt-thumb" style={{ width: 160, height: 220 }} /> : null,
+    footer: (
+      <>
+        <button className="btn btn-ghost" onClick={() => set({ view: 'home' })}><RefreshCw size={16} /> Try again</button>
+        <button className="btn btn-primary" onClick={() => set({ view: 'review', source: 'manual', receipt: blankReceipt(), fingerprint: null })}><PenLine size={16} /> Enter manually</button>
+      </>
+    ),
+  };
+}
+
+function DuplicateView() {
+  const j = useUI((s) => s.journal);
+  const set = useUI((s) => s.setJournal);
+  return {
+    left: (
+      <>
+        <PageTitle>Already logged</PageTitle>
+        <div className="notice warn"><AlertCircle size={20} style={{ flex: 'none' }} /><span>This receipt looks like one you’ve already logged, so it can’t earn points or add clutter a second time.</span></div>
+      </>
+    ),
+    right: <p className="small muted">If it really is a different purchase (say, the same order on another day), go back and check the date or items.</p>,
+    footer: (
+      <>
+        {j.duplicateOf && <button className="btn btn-ghost" onClick={() => set({ view: 'history', entryId: j.duplicateOf })}>View earlier entry</button>}
+        {j.receipt ? <button className="btn btn-primary" onClick={() => set({ view: 'review' })}>Edit details</button>
+          : <button className="btn btn-primary" onClick={() => set({ view: 'home' })}>Back</button>}
+      </>
+    ),
+  };
+}
+
+/* ── 2. Check the details (honey) ────────────────────── */
+function ReviewView() {
+  const j = useUI((s) => s.journal);
+  const set = useUI((s) => s.setJournal);
+  const r = j.receipt;
+  const [touched, setTouched] = useState(false);
+  const update = (patch) => set({ receipt: { ...r, ...patch } });
+  const updateItem = (id, patch) => update({ items: r.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) });
+  const removeItem = (id) => update({ items: r.items.filter((i) => i.id !== id) });
+  const addItem = () => update({ items: [...r.items, normalizeItem({ name: '' }, r.items.length)] });
+  const computed = itemsTotal(r.items);
+  const valid = r.items.length > 0 && r.items.every((i) => i.name.trim() && i.name !== 'Unnamed item');
+
+  const confirm = () => {
+    setTouched(true);
+    if (!valid) return;
+    const clean = normalizeReceipt({ ...r, total: r.total || computed });
+    const fingerprint = receiptFingerprint(clean);
+    const dup = useGame.getState().isDuplicate({ fingerprint });
+    if (dup) return set({ view: 'duplicate', duplicateOf: dup.id || null, receipt: clean });
+    set({ view: 'reflect', receipt: { ...clean, items: clean.items.map((i) => ({ ...i, reflection: r.items.find((x) => x.id === i.id)?.reflection || '' })) }, fingerprint, assessment: null, result: null });
+  };
+
+  return {
+    left: (
+      <>
+        <PageTitle kicker="step 2 of 4">Check the details</PageTitle>
+        {j.scanMode === 'demo' && <DemoNotice />}
+        {j.scanNote && j.scanMode !== 'demo' && <div className="notice warn small"><AlertCircle size={18} style={{ flex: 'none' }} /><span>{j.scanNote}</span></div>}
+        <p className="small muted" style={{ margin: '12px 0' }}>{j.source === 'manual' ? 'Add what you bought.' : 'Here’s what I found. Fix anything that looks off before you confirm.'}</p>
+        <div className="stack">
+          {j.preview && <img src={j.preview} alt="Receipt" className="receipt-thumb" />}
+          <div className="field"><label htmlFor="store">Store</label><input id="store" className="input" value={r.store} onChange={(e) => update({ store: e.target.value })} placeholder="Where did you shop?" /></div>
+          <div className="row">
+            <div className="field grow"><label htmlFor="date">Date</label><input id="date" type="date" className="input" value={r.date} onChange={(e) => update({ date: e.target.value })} /></div>
+            <div className="field" style={{ width: 120 }}><label htmlFor="total">Total</label><input id="total" type="number" step="0.01" min="0" className="input" value={r.total || ''} placeholder={computed.toFixed(2)} onChange={(e) => update({ total: Number(e.target.value) })} /></div>
+          </div>
+          <span className="xs muted">Items add up to {formatMoney(computed, r.currency)}</span>
+        </div>
+      </>
+    ),
+    right: (
+      <div className="stack">
+        <div className="row between"><h3>Items</h3><span className="xs muted">{r.items.length} item{r.items.length === 1 ? '' : 's'}</span></div>
+        {r.items.map((i) => (
+          <div key={i.id} className="review-item">
+            <div className="item-row">
+              <input aria-label="Item name" className={`input ${touched && !i.name.trim() ? 'invalid' : ''}`} value={i.name === 'Unnamed item' ? '' : i.name} placeholder="Item name" onChange={(e) => updateItem(i.id, { name: e.target.value })} />
+              <input aria-label="Quantity" type="number" min="1" className="input" value={i.quantity} onChange={(e) => updateItem(i.id, { quantity: Math.max(1, Number(e.target.value) || 1) })} />
+              <input aria-label="Line price" title="Price for this line (as printed on the receipt)" type="number" min="0" step="0.01" className="input" value={i.price || ''} placeholder="0.00" onChange={(e) => updateItem(i.id, { price: Number(e.target.value) })} />
+              <button className="icon-btn ghost" onClick={() => removeItem(i.id)} aria-label={`Remove ${i.name || 'item'}`}><Trash2 size={18} /></button>
+              <select aria-label="Category" className="select cat" value={i.category} onChange={(e) => updateItem(i.id, { category: e.target.value })}>
+                {PURCHASE_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>
+            </div>
+          </div>
+        ))}
+        <button className="btn btn-ghost" onClick={addItem} style={{ justifySelf: 'start' }}><Plus size={18} /> Add item</button>
+        {touched && !valid && <div className="notice bad small">Every item needs a name (and you need at least one item).</div>}
+      </div>
+    ),
+    footer: <button className="btn btn-primary" onClick={confirm}>Looks right</button>,
+  };
+}
+
+/* ── 3. Why did you buy it? (sage) ───────────────────── */
+const EXAMPLES = [
+  'I needed to replace my old shoes because they were broken.',
+  'I bought this sweater because it was on sale, even though I already have several similar ones.',
+  'I have been saving for this item for a few months.',
+  'I bought this because I was stressed.',
+];
+
+function VoiceField({ id, value, onChange, placeholder, rows = 3 }) {
+  const voice = useVoice(onChange);
+  const [explain, setExplain] = useState(false);
+  const toggle = () => {
+    if (voice.listening) return voice.stop();
+    if (!micExplained()) return setExplain(true);
+    voice.start(value);
+  };
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <div style={{ position: 'relative' }}>
+        <textarea id={id} className="textarea" rows={rows} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} style={{ paddingRight: 56 }} />
+        {voice.supported && (
+          <button type="button" className={`icon-btn mic-btn ${voice.listening ? 'recording' : ''}`} onClick={toggle}
+            aria-label={voice.listening ? 'Stop voice input' : 'Speak instead of typing'} aria-pressed={voice.listening}
+            style={{ position: 'absolute', right: 8, top: 8, width: 38, height: 38 }}>
+            {voice.listening ? <MicOff size={18} /> : <Mic size={18} />}
+          </button>
+        )}
+      </div>
+      {explain && (
+        <div className="notice small">
+          <Mic size={18} style={{ flex: 'none' }} />
+          <div className="stack" style={{ gap: 8 }}>
+            <span>Mimo would like to use your microphone to turn what you say into text you can edit. Your browser’s speech service does the converting, and nothing is recorded or saved.</span>
+            <div className="row">
+              <button className="btn btn-sm btn-ghost" onClick={() => setExplain(false)}>Not now</button>
+              <button className="btn btn-sm btn-primary" onClick={() => { setMicExplained(); setExplain(false); voice.start(value); }}>Allow microphone</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {voice.listening && <span className="xs muted">Listening… tap the mic again to stop.</span>}
+      {voice.error && <span className="xs" style={{ color: '#8a4f48' }}>{voice.error}</span>}
+    </div>
+  );
+}
+
+function ReflectView() {
+  const j = useUI((s) => s.journal);
+  const set = useUI((s) => s.setJournal);
+  const r = j.receipt;
+  const shared = j.sharedReflection;
+  const setItem = (id, reflection) => set({ receipt: { ...r, items: r.items.map((i) => (i.id === id ? { ...i, reflection } : i)) } });
+  const setAll = (reflection) => set({ receipt: { ...r, items: r.items.map((i) => ({ ...i, reflection })) } });
+  const filled = r.items.every((i) => (i.reflection || '').trim().length > 0);
+
+  return {
+    left: (
+      <>
+        <PageTitle kicker="step 3 of 4">Why did you buy it?</PageTitle>
+        <p className="muted">There are no wrong answers. An honest sentence or two helps Mimo understand your habits. Type, or tap the mic and say it.</p>
+        {j.assessError && (
+          <div className="notice bad small" style={{ marginTop: 14 }}>
+            <AlertCircle size={18} style={{ flex: 'none' }} />
+            <div className="stack" style={{ gap: 8 }}>
+              <span>{j.assessError} Your reflections are still here.</span>
+              <div className="row wrap">
+                <button className="btn btn-sm" onClick={() => runAssessment()}><RefreshCw size={14} /> Try again</button>
+                <button className="btn btn-sm btn-ghost" onClick={() => runAssessment({ forceDemo: true })}>Use demo feedback (simulated)</button>
+              </div>
+            </div>
+          </div>
+        )}
+        <div className="stack" style={{ marginTop: 18 }}>
+          <span className="page-kicker">for example</span>
+          {EXAMPLES.map((e) => <p key={e} className="small" style={{ fontStyle: 'italic' }}>“{e}”</p>)}
+        </div>
+        {r.items.length > 1 && (
+          <label className="row small" style={{ gap: 8, cursor: 'pointer', marginTop: 18 }}>
+            <input type="checkbox" checked={!!shared} onChange={(e) => { set({ sharedReflection: e.target.checked }); if (e.target.checked) setAll(r.items[0].reflection || ''); }} />
+            Same reason for everything on this receipt
+          </label>
+        )}
+      </>
+    ),
+    right: shared ? (
+      <div className="stack">
+        <label htmlFor="ref-all"><strong>{r.items.map((i) => i.name).join(', ')}</strong></label>
+        <VoiceField id="ref-all" value={r.items[0].reflection || ''} onChange={setAll} placeholder={EXAMPLES[0]} />
+      </div>
+    ) : (
+      <div className="stack-lg">
+        {r.items.map((i, n) => (
+          <div key={i.id} className="stack" style={{ gap: 8 }}>
+            <div className="row between">
+              <label htmlFor={`ref-${i.id}`}><strong>{i.name}</strong> <span className="xs muted">· {catLabel(i.category)}</span></label>
+              <span className="xs muted">{formatMoney(i.price, r.currency)}</span>
+            </div>
+            <VoiceField id={`ref-${i.id}`} value={i.reflection || ''} onChange={(t) => setItem(i.id, t)} placeholder={`e.g. “${EXAMPLES[n % EXAMPLES.length]}”`} />
+          </div>
+        ))}
+      </div>
+    ),
+    footer: (
+      <>
+        <span className="xs muted grow">{filled ? '' : 'Add a reason for each item to continue.'}</span>
+        <button className="btn btn-primary" disabled={!filled} onClick={() => runAssessment()}><Sparkles size={18} /> Get feedback</button>
+      </>
+    ),
+  };
+}
+
+/** Ask the AI (or demo). `onlyIds` re-assesses just those items after a clarification. */
+async function runAssessment({ onlyIds = null, forceDemo = false } = {}) {
+  const ui = useUI.getState();
+  const j = ui.journal;
+  const items = j.receipt.items.filter((i) => !onlyIds || onlyIds.includes(i.id));
+  ui.setJournal({ view: 'assessing', assessError: null });
+  try {
+    const res = await assessPurchase({
+      purchase: {
+        store: j.receipt.store, date: j.receipt.date, currency: j.receipt.currency,
+        items: items.map(({ id, name, quantity, price, category, reflection, clarification }) => ({ id, name, quantity, price, category, reflection, clarification })),
+      },
+      history: historyForAI(useGame.getState().purchases),
+    }, { forceDemo });
+    const byId = Object.fromEntries((res.items || []).map((a) => [a.id, a]));
+    const prev = j.assessment?.items || [];
+    const merged = j.receipt.items.map((i) => {
+      const a = byId[i.id] || prev.find((p) => p.id === i.id) || { id: i.id, verdict: 'unclear', explanation: 'I couldn’t assess this one. Could you tell me a bit more?' };
+      return { ...a, verdict: ['intentional', 'excess', 'unclear'].includes(a.verdict) ? a.verdict : 'unclear' };
+    });
+    const mode = forceDemo ? 'demo' : (j.assessment?.mode === 'demo' ? 'demo' : res.mode);
+    useUI.getState().setJournal({ view: 'assessment', assessment: { mode, items: merged, overallMessage: res.overallMessage || j.assessment?.overallMessage || '' } });
+  } catch (e) {
+    useUI.getState().setJournal({ view: j.assessment ? 'assessment' : 'reflect', assessError: e.message || 'Something went wrong.' });
+  }
+}
+
+/* ── 4. Mimo’s thoughts (mist) ───────────────────────── */
+function ReceiptSummary({ r }) {
+  return (
+    <div className="stack" style={{ gap: 0, marginTop: 6 }}>
+      <div className="receipt-line"><span><strong>{r.store || 'Purchase'}</strong></span><span className="xs muted">{r.date}</span></div>
+      {r.items.map((i) => <div key={i.id} className="receipt-line"><span>{i.name}</span><span>{formatMoney(i.price, r.currency)}</span></div>)}
+      <Rule />
+      <div className="receipt-line total"><span>TOTAL</span><span>{formatMoney(r.total, r.currency)}</span></div>
+    </div>
+  );
+}
+
+function AssessingView() {
+  const j = useUI((s) => s.journal);
+  return {
+    left: (<><PageTitle kicker="step 4 of 4">Mimo’s thoughts</PageTitle><ReceiptSummary r={j.receipt} /></>),
+    right: <><Loading text="Thinking about your reasons and past purchases…" /><DemoNotice compact /></>,
+  };
+}
+
+function AssessmentView() {
+  const j = useUI((s) => s.journal);
+  const set = useUI((s) => s.setJournal);
+  const a = j.assessment;
+  const [drafts, setDrafts] = useState({});
+  const [open, setOpen] = useState({});
+  if (!a) {
+    return {
+      left: <PageTitle kicker="step 4 of 4">Mimo’s thoughts</PageTitle>,
+      right: (
+        <div className="stack">
+          <div className="notice bad"><AlertCircle size={20} style={{ flex: 'none' }} /><span>{j.assessError || 'The assessment didn’t come through.'}</span></div>
+          <div className="row wrap">
+            <button className="btn" onClick={() => runAssessment()}><RefreshCw size={16} /> Try again</button>
+            <button className="btn btn-ghost" onClick={() => runAssessment({ forceDemo: true })}>Use demo feedback (simulated)</button>
+          </div>
+        </div>
+      ),
+    };
+  }
+  const verdicts = a.items;
+  const pts = pointsForAssessment(verdicts);
+  const unclear = verdicts.filter((v) => v.verdict === 'unclear').length;
+
+  const clarify = (id) => {
+    const text = (drafts[id] || '').trim();
+    if (!text) return;
+    set({ receipt: { ...j.receipt, items: j.receipt.items.map((i) => (i.id === id ? { ...i, clarification: [i.clarification, text].filter(Boolean).join(' ') } : i)) } });
+    setDrafts((d) => ({ ...d, [id]: '' }));
+    setOpen((o) => ({ ...o, [id]: false }));
+    setTimeout(() => runAssessment({ onlyIds: [id] }), 0);
+  };
+
+  const apply = () => {
+    const items = j.receipt.items.map((i) => {
+      const v = verdicts.find((x) => x.id === i.id) || {};
+      return { ...i, verdict: v.verdict, explanation: v.explanation, factors: v.factors || [] };
+    });
+    const result = useGame.getState().applyAssessment({
+      receipt: j.receipt, items, overallMessage: a.overallMessage, aiMode: a.mode, fingerprint: j.fingerprint, imageHash: j.imageHash,
+    });
+    if (result.duplicate) return set({ view: 'duplicate' });
+    set({ view: 'result', result: { points: result.points, clutter: result.clutterAdded.length, levels: result.levelsGained, message: a.overallMessage } });
+    if (result.levelsGained.length) useUI.getState().queueLevelUps(result.levelsGained);
+  };
+
+  return {
+    left: (
+      <>
+        <PageTitle kicker="step 4 of 4">Mimo’s thoughts</PageTitle>
+        {a.mode === 'demo' && <DemoNotice />}
+        {j.assessError && <div className="notice bad small"><AlertCircle size={18} style={{ flex: 'none' }} /><span>{j.assessError}</span></div>}
+        {a.overallMessage && <p className="display" style={{ fontSize: 20, margin: '14px 0' }}>{a.overallMessage}</p>}
+        <div className="stack" style={{ gap: 8, background: 'var(--oat-milk)', borderRadius: 16, padding: 16 }}>
+          <strong>When you apply this:</strong>
+          <span className="row" style={{ gap: 6 }}><Leaf size={16} /> {pts.total > 0 ? `+${pts.total} points (${pts.intentional} intentional${pts.bonus ? `, +${pts.bonus} reflection bonus` : ''})` : 'No points this time'}</span>
+          <span className="row" style={{ gap: 6 }}><Package size={16} /> {pts.excess > 0 ? `Some clutter will appear in your room (${pts.excess} excess item${pts.excess === 1 ? '' : 's'})` : 'No new clutter'}</span>
+          {unclear > 0 && <span className="xs muted">{unclear} item{unclear === 1 ? ' still needs' : 's still need'} context and won’t affect your room unless you answer.</span>}
+        </div>
+      </>
+    ),
+    right: (
+      <div className="stack">
+        {verdicts.map((v) => {
+          const item = j.receipt.items.find((i) => i.id === v.id);
+          const V = VERDICT[v.verdict];
+          const showInput = v.verdict === 'unclear' || open[v.id];
+          return (
+            <div key={v.id} className={`card stack verdict-card ${v.verdict}`}>
+              <div className="row between">
+                <strong>{item?.name}</strong>
+                <span className={`chip ${v.verdict}`}><V.icon size={13} /> {V.label}</span>
+              </div>
+              <p className="small">{v.explanation}</p>
+              {v.verdict === 'unclear' && v.followUpQuestion && (
+                <p className="small row" style={{ gap: 6, alignItems: 'flex-start' }}><MessageCircle size={16} style={{ flex: 'none', marginTop: 2 }} /><em>{v.followUpQuestion}</em></p>
+              )}
+              {showInput ? (
+                <div className="stack" style={{ gap: 8 }}>
+                  <VoiceField id={`clar-${v.id}`} rows={2} value={drafts[v.id] || ''} onChange={(t) => setDrafts((d) => ({ ...d, [v.id]: t }))}
+                    placeholder={v.verdict === 'unclear' ? 'Your answer…' : 'What did Mimo miss? e.g. “It was a birthday gift for my sister.”'} />
+                  <div className="row" style={{ justifyContent: 'flex-end' }}>
+                    {v.verdict !== 'unclear' && <button className="btn btn-sm btn-ghost" onClick={() => setOpen((o) => ({ ...o, [v.id]: false }))}>Cancel</button>}
+                    <button className="btn btn-sm btn-primary" disabled={!(drafts[v.id] || '').trim()} onClick={() => clarify(v.id)}>Send</button>
+                  </div>
+                </div>
+              ) : (
+                <button className="btn btn-sm btn-ghost" style={{ justifySelf: 'start' }} onClick={() => setOpen((o) => ({ ...o, [v.id]: true }))}>Not quite right? Explain more</button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    ),
+    footer: (
+      <>
+        <button className="btn btn-ghost" onClick={() => set({ view: 'reflect', assessment: null })}>Edit reflections</button>
+        <button className="btn btn-primary" onClick={apply} disabled={unclear === verdicts.length} title={unclear === verdicts.length ? 'Answer the question first' : undefined}>Apply to my room</button>
+      </>
+    ),
+  };
+}
+
+function ResultView() {
+  const j = useUI((s) => s.journal);
+  const r = j.result;
+  return {
+    left: (
+      <>
+        <PageTitle>All done</PageTitle>
+        <p className="display" style={{ fontSize: 20 }}>{r.message || 'Thanks for reflecting.'}</p>
+        <div className="row" style={{ marginTop: 18 }}>
+          <div className="result-tile" style={{ background: 'var(--soft-sage)' }}><div className="big">+{r.points.total}</div><div className="small">points</div></div>
+          <div className="result-tile" style={{ background: r.clutter ? 'var(--honey-butter)' : 'var(--oat-milk)' }}><div className="big">{r.clutter}</div><div className="small">new clutter</div></div>
+        </div>
+      </>
+    ),
+    right: (
+      <div className="stack">
+        {r.levels?.length > 0 && <div className="notice good"><Sparkles size={18} style={{ flex: 'none' }} /><span>You reached level {r.levels.at(-1).level}! New things are waiting in your Catalogue.</span></div>}
+        {r.clutter > 0 && <p className="small muted">Clutter isn’t a punishment, just a nudge. You can tidy it up with points from future mindful choices.</p>}
+        <ReceiptSummary r={j.receipt} />
+      </div>
+    ),
+    footer: (
+      <>
+        <button className="btn btn-ghost" onClick={() => useUI.getState().resetJournal()}>Log another</button>
+        <button className="btn btn-primary" onClick={() => { useUI.getState().resetJournal(); useUI.getState().closePanel(); }}>Back to my room</button>
+      </>
+    ),
+  };
+}
+
+/* ── 5. Past receipts (lilac) ────────────────────────── */
+function HistoryView() {
+  const purchases = useGame((s) => s.purchases);
+  const entryId = useUI((s) => s.journal.entryId);
+  const set = useUI((s) => s.setJournal);
+  const p = purchases.find((x) => x.id === entryId) || purchases[0];
+  return {
+    left: (
+      <>
+        <PageTitle>Past receipts</PageTitle>
+        {purchases.length === 0 && <p className="muted small">Nothing logged yet. Your reflections will show up here.</p>}
+        <div className="stack" style={{ gap: 0 }}>
+          {purchases.map((x) => {
+            const counts = x.items.reduce((a, i) => ({ ...a, [i.verdict]: (a[i.verdict] || 0) + 1 }), {});
+            return (
+              <button key={x.id} className={`history-row ${p && x.id === p.id ? 'on' : ''}`} onClick={() => set({ view: 'history', entryId: x.id })}>
+                <span className="grow" style={{ textAlign: 'left' }}>
+                  <strong>{x.store || 'Purchase'}</strong>
+                  <span className="xs muted" style={{ display: 'block' }}>{x.date} · {x.items.length} item{x.items.length === 1 ? '' : 's'} · {formatMoney(x.total, x.currency)}</span>
+                </span>
+                <span className="row" style={{ gap: 4 }}>
+                  {counts.intentional ? <span className="chip intentional">{counts.intentional}</span> : null}
+                  {counts.excess ? <span className="chip excess">{counts.excess}</span> : null}
+                  {x.aiMode === 'demo' && <span className="chip demo">demo</span>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </>
+    ),
+    right: p ? (
+      <div className="stack">
+        <div className="row between">
+          <div><h3>{p.store || 'Purchase'}</h3><div className="small muted">{p.date} · {formatMoney(p.total, p.currency)}</div></div>
+          <div className="row" style={{ gap: 6 }}>
+            {p.pointsAwarded ? <span className="chip"><Leaf size={12} />+{p.pointsAwarded}</span> : null}
+            <span className={`chip ${p.aiMode}`}>{p.aiMode === 'demo' ? 'Demo assessment' : 'AI assessment'}</span>
+          </div>
+        </div>
+        {p.overallMessage && <p className="display" style={{ fontSize: 17 }}>{p.overallMessage}</p>}
+        {p.items.map((i) => {
+          const V = VERDICT[i.verdict] || VERDICT.unclear;
+          return (
+            <div key={i.id} className={`card stack verdict-card ${i.verdict}`}>
+              <div className="row between"><strong>{i.name}</strong><span className={`chip ${i.verdict}`}><V.icon size={13} /> {V.label}</span></div>
+              <div className="xs muted">{catLabel(i.category)} · qty {i.quantity} · {formatMoney(i.price, p.currency)}</div>
+              {i.reflection && <p className="small">“{i.reflection}”</p>}
+              {i.clarification && <p className="small muted">Added: “{i.clarification}”</p>}
+              {i.explanation && <p className="small" style={{ background: 'var(--oat-milk)', padding: 10, borderRadius: 10 }}>{i.explanation}</p>}
+            </div>
+          );
+        })}
+      </div>
+    ) : <div style={{ display: 'grid', placeItems: 'center', minHeight: '100%' }}><p className="muted small">Pick a receipt to see your reflection.</p></div>,
+  };
+}

@@ -1,0 +1,278 @@
+{
+  "note": "Room-mess props. Sizes in metres (width x, height, depth). Files are glTF y-up.",
+  "categories": {
+    "boxes_bags": {
+      "label": "Boxes & Bags",
+      "items": [
+        {
+          "name": "box_open",
+          "file": "boxes_bags/garbage_box_open.glb",
+          "size_m": [
+            0.498,
+            0.185,
+            0.229
+          ]
+        },
+        {
+          "name": "box_sealed",
+          "file": "boxes_bags/garbage_box_sealed.glb",
+          "size_m": [
+            0.231,
+            0.134,
+            0.201
+          ]
+        },
+        {
+          "name": "shopping_bag",
+          "file": "boxes_bags/garbage_shopping_bag.glb",
+          "size_m": [
+            0.235,
+            0.276,
+            0.118
+          ]
+        }
+      ]
+    },
+    "food_drink": {
+      "label": "Food & Drink",
+      "items": [
+        {
+          "name": "pizza_box",
+          "file": "food_drink/garbage_pizza_box.glb",
+          "size_m": [
+            0.356,
+            0.319,
+            0.359
+          ]
+        },
+        {
+          "name": "takeout_cup",
+          "file": "food_drink/garbage_takeout_cup.glb",
+          "size_m": [
+            0.296,
+            0.095,
+            0.193
+          ]
+        },
+        {
+          "name": "soda_can",
+          "file": "food_drink/garbage_soda_can.glb",
+          "size_m": [
+            0.121,
+            0.054,
+            0.097
+          ]
+        },
+        {
+          "name": "chip_bag",
+          "file": "food_drink/garbage_chip_bag.glb",
+          "size_m": [
+            0.2,
+            0.055,
+            0.238
+          ]
+        },
+        {
+          "name": "candy_wrappers",
+          "file": "food_drink/garbage_candy_wrappers.glb",
+          "size_m": [
+            0.133,
+            0.022,
+            0.153
+          ]
+        }
+      ]
+    },
+    "fast_food": {
+      "label": "Fast Food",
+      "items": [
+        {
+          "name": "ff_fries",
+          "file": "fast_food/garbage_ff_fries.glb",
+          "size_m": [
+            0.108,
+            0.042,
+            0.186
+          ]
+        },
+        {
+          "name": "ff_burger_box",
+          "file": "fast_food/garbage_ff_burger_box.glb",
+          "size_m": [
+            0.13,
+            0.076,
+            0.264
+          ]
+        },
+        {
+          "name": "ff_soda_cup",
+          "file": "fast_food/garbage_ff_soda_cup.glb",
+          "size_m": [
+            0.265,
+            0.094,
+            0.097
+          ]
+        },
+        {
+          "name": "ff_paper_bag",
+          "file": "fast_food/garbage_ff_paper_bag.glb",
+          "size_m": [
+            0.139,
+            0.203,
+            0.09
+          ]
+        },
+        {
+          "name": "ff_sauce_napkins",
+          "file": "fast_food/garbage_ff_sauce_napkins.glb",
+          "size_m": [
+            0.222,
+            0.045,
+            0.182
+          ]
+        },
+        {
+          "name": "fast_food_pile",
+          "file": "fast_food/garbage_fast_food_pile.glb",
+          "size_m": [
+            0.642,
+            0.205,
+            0.449
+          ]
+        }
+      ]
+    },
+    "paper": {
+      "label": "Paper",
+      "items": [
+        {
+          "name": "paper_balls",
+          "file": "paper/garbage_paper_balls.glb",
+          "size_m": [
+            0.159,
+            0.078,
+            0.115
+          ]
+        },
+        {
+          "name": "receipt",
+          "file": "paper/garbage_receipt.glb",
+          "size_m": [
+            0.181,
+            0.052,
+            0.063
+          ]
+        },
+        {
+          "name": "receipt_pile",
+          "file": "paper/garbage_receipt_pile.glb",
+          "size_m": [
+            0.191,
+            0.059,
+            0.296
+          ]
+        }
+      ]
+    },
+    "plastic": {
+      "label": "Plastic",
+      "items": [
+        {
+          "name": "plastic_bag",
+          "file": "plastic/garbage_plastic_bag.glb",
+          "size_m": [
+            0.214,
+            0.051,
+            0.235
+          ]
+        },
+        {
+          "name": "plastic_film",
+          "file": "plastic/garbage_plastic_film.glb",
+          "size_m": [
+            0.214,
+            0.052,
+            0.174
+          ]
+        },
+        {
+          "name": "bubble_wrap",
+          "file": "plastic/garbage_bubble_wrap.glb",
+          "size_m": [
+            0.199,
+            0.039,
+            0.167
+          ]
+        }
+      ]
+    },
+    "clothes": {
+      "label": "Clothes",
+      "items": [
+        {
+          "name": "clothes_pile",
+          "file": "clothes/garbage_clothes_pile.glb",
+          "size_m": [
+            0.474,
+            0.043,
+            0.557
+          ]
+        },
+        {
+          "name": "clothes_pile_tees",
+          "file": "clothes/garbage_clothes_pile_tees.glb",
+          "size_m": [
+            0.388,
+            0.042,
+            0.447
+          ]
+        },
+        {
+          "name": "clothes_pile_hoodie",
+          "file": "clothes/garbage_clothes_pile_hoodie.glb",
+          "size_m": [
+            0.495,
+            0.063,
+            0.453
+          ]
+        },
+        {
+          "name": "clothes_pile_summer",
+          "file": "clothes/garbage_clothes_pile_summer.glb",
+          "size_m": [
+            0.313,
+            0.088,
+            0.265
+          ]
+        },
+        {
+          "name": "clothes_pile_dress",
+          "file": "clothes/garbage_clothes_pile_dress.glb",
+          "size_m": [
+            0.364,
+            0.059,
+            0.41
+          ]
+        },
+        {
+          "name": "clothes_pile_tall",
+          "file": "clothes/garbage_clothes_pile_tall.glb",
+          "size_m": [
+            0.467,
+            0.205,
+            0.38
+          ]
+        },
+        {
+          "name": "clothes_pile_mountain",
+          "file": "clothes/garbage_clothes_pile_mountain.glb",
+          "size_m": [
+            0.51,
+            0.271,
+            0.402
+          ]
+        }
+      ]
+    }
+  }
+}

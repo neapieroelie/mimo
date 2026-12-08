@@ -1,0 +1,63 @@
+-- Mimo: cloud saves + AI usage limits.
+-- Run once in the Supabase SQL editor (or via the Supabase connector).
+
+-- ── Saves: one row per player ───────────────────────────────────────────────
+-- `data` is the game's save exactly as the browser stores it ({ state, version }).
+-- It includes the player's purchase history and reflections, so only the
+-- player can read or write their own row (row-level security below).
+create table if not exists public.saves (
+  user_id    uuid primary key references auth.users (id) on delete cascade,
+  data       jsonb       not null,
+  version    integer     not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.saves enable row level security;
+
+drop policy if exists "saves: read own"   on public.saves;
+drop policy if exists "saves: insert own" on public.saves;
+drop policy if exists "saves: update own" on public.saves;
+drop policy if exists "saves: delete own" on public.saves;
+create policy "saves: read own"   on public.saves for select to authenticated using ((select auth.uid()) = user_id);
+create policy "saves: insert own" on public.saves for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy "saves: update own" on public.saves for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "saves: delete own" on public.saves for delete to authenticated using ((select auth.uid()) = user_id);
+
+-- ── AI usage: counted per player per day (only the server can touch this) ───
+create table if not exists public.ai_usage (
+  user_id uuid    not null references auth.users (id) on delete cascade,
+  day     date    not null default current_date,
+  count   integer not null default 0,
+  primary key (user_id, day)
+);
+alter table public.ai_usage enable row level security; -- no policies: players can't read or change it
+
+-- Count one AI call. Refuses past the player's daily limit or everyone's.
+create or replace function public.use_ai(p_user uuid, p_limit integer, p_global integer)
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  mine  integer;
+  total integer;
+begin
+  select coalesce(sum(count), 0) into total from public.ai_usage where day = current_date;
+  if total >= p_global then
+    return json_build_object('ok', false, 'reason', 'global');
+  end if;
+  insert into public.ai_usage (user_id, day, count) values (p_user, current_date, 1)
+    on conflict (user_id, day) do update set count = public.ai_usage.count + 1
+    returning count into mine;
+  if mine > p_limit then
+    update public.ai_usage set count = count - 1 where user_id = p_user and day = current_date;
+    return json_build_object('ok', false, 'reason', 'player');
+  end if;
+  return json_build_object('ok', true, 'used', mine, 'limit', p_limit);
+end;
+$$;
+
+-- only the server (service role) may call it
+revoke all on function public.use_ai(uuid, integer, integer) from public, anon, authenticated;
+grant execute on function public.use_ai(uuid, integer, integer) to service_role;
