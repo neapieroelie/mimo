@@ -9,7 +9,7 @@ import Journal from './ui/journal/Journal.jsx';
 import Catalogue from './ui/Catalogue.jsx';
 import { LevelUp, Toasts, PrototypePanel, RoomFade } from './ui/Overlays.jsx';
 import Menus from './ui/Menus.jsx';
-import { MoveInIntro, MoveInChip, SortCard, MoveInSummary } from './ui/MoveIn.jsx';
+import { Onboarding, MoveInChip, SortCard, MoveInSummary } from './ui/MoveIn.jsx';
 import { TemptationDirector, Temptation, JarHud } from './ui/Temptations.jsx';
 import { ToDo } from './ui/ToDo.jsx';
 import { useUI } from './ui/uiStore.js';
@@ -61,7 +61,7 @@ export default function App() {
       <Temptation />
       <TemptationDirector />
       <Menus />
-      <MoveInIntro />
+      <Onboarding />
       <MoveInSummary />
       <LevelUp />
       <Toasts />

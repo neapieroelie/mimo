@@ -18,6 +18,8 @@ export const useUI = create((set, get) => ({
   tidyOpen: false,
   /** The thing on the floor being sorted (clutter id), or null. */
   sorting: null,
+  /** Replaying the intro slides (from Help). */
+  onboarding: false,
   /** Move-in day just finished: show the summary. */
   moveInSummary: false,
   /** The temptation on screen: { kind: 'offer', offerId } | { kind: 'wish', wishId }, phase 'buzz' | 'open' | 'reveal', result */
@@ -59,6 +61,7 @@ export const useUI = create((set, get) => ({
   openSort: (sorting) => set({ sorting, selectedUid: null, tidyOpen: false, selectedClutter: [] }),
   closeSort: () => set({ sorting: null }),
   setMoveInSummary: (moveInSummary) => set({ moveInSummary }),
+  setOnboarding: (onboarding) => set({ onboarding, panel: null }),
   setTempt: (tempt) => set({ tempt }),
   setTemptPace: (temptPace) => { try { localStorage.setItem('mimo-tempt-pace', temptPace); } catch { /* ignore */ } set({ temptPace }); },
 

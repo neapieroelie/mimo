@@ -529,3 +529,36 @@
 .todo-row.forgot .todo-box { border-color: #E3B9B3; background: #FBF1EF; }
 .todo-row.forgot .todo-time { background: #E9C4BE; color: #7a3d35; font-weight: 700; }
 @keyframes soon-pulse { 50% { opacity: .55; } }
+
+/* ── Onboarding: four tiny slides ── */
+.ob-card { width: min(380px, 100%); padding: 28px 26px 18px; gap: 10px; }
+.ob-card h2 { font-size: 26px; }
+.ob-card > p { font-size: var(--fs-md); }
+.ob-art { height: 120px; display: flex; align-items: center; justify-content: center; gap: 14px; background: var(--oat-milk); border-radius: var(--r-md); margin-bottom: 6px; animation: pop-in .35s cubic-bezier(.2,.9,.3,1.3); }
+.ob-big { font-size: 58px; line-height: 1; }
+.ob-home span:first-child { font-size: 70px; }
+.ob-capy { font-size: 36px; align-self: flex-end; margin-bottom: 18px; margin-left: -14px; animation: ob-hop 1.4s ease-in-out infinite; }
+@keyframes ob-hop { 50% { transform: translateY(-8px); } }
+.ob-keycaps { display: grid; justify-items: center; gap: 4px; }
+.ob-keycaps > span { display: flex; gap: 4px; }
+.ob-keycaps kbd { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: var(--porcelain); border: 2px solid var(--oat-deep); box-shadow: 0 3px 0 var(--oat-deep); font: 700 14px var(--font-body); color: var(--dark-cocoa); }
+.ob-plus, .ob-arrow { font-size: 24px; color: var(--text-secondary); font-weight: 700; }
+.ob-tiles { gap: 8px; padding: 0 10px; }
+.ob-tiles span { flex: 1; display: grid; justify-items: center; gap: 4px; padding: 10px 4px; border-radius: 12px; background: var(--porcelain); font-size: 12px; font-weight: 700; color: var(--dark-cocoa); line-height: 1.2; }
+.ob-tiles b { font-size: 30px; font-weight: 400; }
+.ob-dots { display: flex; justify-content: center; gap: 6px; margin-top: 4px; }
+.ob-dots button { width: 8px; height: 8px; padding: 0; border-radius: 99px; border: 0; background: var(--oat-deep); cursor: pointer; transition: width .2s ease; }
+.ob-dots button.on { width: 22px; background: var(--rose-milk); }
+.ob-skip { justify-self: center; font-size: var(--fs-sm); color: var(--text-secondary); }
+.ob-photo { position: relative; height: auto; padding: 0; overflow: hidden; background: var(--oat-milk); }
+.ob-photo img { display: block; width: 100%; height: auto; }
+.ob-tag { position: absolute; bottom: 8px; padding: 3px 9px; border-radius: 99px; background: rgba(255,253,248,.94); font-size: 11.5px; font-weight: 700; color: var(--dark-cocoa); box-shadow: var(--shadow-sm); }
+.ob-tag.l { left: 8px; } .ob-tag.r { right: 8px; }
+/* same picture height on every slide, so the Next button doesn't jump */
+.ob-art { height: 170px; }
+.ob-photo img { height: 100%; object-fit: cover; }
+.ob-card > p { min-height: 3em; }
+.ob-card { display: flex; flex-direction: column; min-height: 470px; }
+.ob-card .ob-dots { margin-top: auto; }
+.ob-card .loop-cta { align-self: center; }
+.ob-skip.hide { visibility: hidden; }
