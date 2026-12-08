@@ -243,3 +243,8 @@
 .save-form { display: grid; gap: 8px; padding: 8px 0; }
 .save-form input { font: inherit; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--oat-milk); background: var(--porcelain); color: var(--dark-cocoa); }
 .save-form input:focus { outline: 2px solid var(--mist); }
+
+/* one of each: pieces already out in the house */
+.shop-cell .placed-tag { background: var(--soft-sage); left: 16px; right: auto; }
+.shop-cell .placed-tag.away { background: var(--morning-mist); }
+.shop-cell.owned-out .shop-tile img { opacity: .55; }

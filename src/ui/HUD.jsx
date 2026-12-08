@@ -268,10 +268,18 @@ function PlacementBar() {
     const p = useUI.getState().placement;
     const r = resolvePlacement(useGame.getState().placed, p.itemId, opts(p));
     if (!r.valid) { useUI.getState().toast(r.reason || 'Can’t place here'); return; }
-    if (p.mode === 'move') useGame.getState().moveItem(p.uid, r.placement);
-    else useGame.getState().placeItem(r.placement);
+    const name = furnitureById[p.itemId].name;
+    const g = useGame.getState();
+    if (p.mode === 'move') { g.moveItem(p.uid, r.placement); useUI.getState().toast(`${name} moved`); }
+    else if (p.fromUid) {
+      // it was in another room: it moves here (there's only one of it)
+      const putAwayCount = g.bringItem(p.fromRoom, p.fromUid, r.placement);
+      if (putAwayCount == null) { useUI.getState().toast(`Couldn’t find the ${name.toLowerCase()} in the ${roomById[p.fromRoom]?.name ?? 'other room'}`); useUI.getState().endPlacement(); return; }
+      useUI.getState().toast(`${name} brought over from the ${roomById[p.fromRoom].name}${putAwayCount ? ` · what was on it went back to your Catalogue` : ''}`);
+    } else if (!g.placeItem(r.placement)) {
+      useUI.getState().toast(`You’ve already placed your ${name.toLowerCase()}`);
+    } else useUI.getState().toast(`${name} placed`);
     useUI.getState().endPlacement();
-    useUI.getState().toast(`${furnitureById[p.itemId].name} ${p.mode === 'move' ? 'moved' : 'placed'}`);
   };
   // turning: the button and R turn 45°, Q / E turn 15° (Shift+R the other way)
   const turnBy = (step) => {

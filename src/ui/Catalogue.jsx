@@ -3,7 +3,8 @@
 // Nothing here costs anything: items unlock by level.
 import { useEffect, useState } from 'react';
 import { Lock, Check } from 'lucide-react';
-import { useGame } from '../game/store.js';
+import { useGame, houseWhere } from '../game/store.js';
+import { copiesOwned, copiesLeft } from '../game/logic/ownership.js';
 import { useUI } from './uiStore.js';
 import { FURNITURE, FURNITURE_SETS, CLOTHING } from '../config/assets.js';
 import { LEVELS } from '../config/progression.js';
@@ -69,7 +70,25 @@ export default function Catalogue() {
 
 function FurnitureTab({ kinds, level, unlocked }) {
   const placed = useGame((s) => s.placed);
-  const place = (item) => useUI.getState().startPlacement({ mode: 'new', itemId: item.id, deg: 0, userDeg: 0, pos: [ROOM.cols / 2, ROOM.rows / 2], wall: item.kind === 'wall' ? 'back' : null, along: item.kind === 'wall' ? ROOM.cols / 2 : null });
+  const roomData = useGame((s) => s.roomData);
+  const currentRoom = useGame((s) => s.currentRoom);
+  const where = houseWhere({ placed, roomData, currentRoom });
+  const place = (item, from = {}) => useUI.getState().startPlacement({ mode: 'new', itemId: item.id, deg: 0, userDeg: 0, pos: [ROOM.cols / 2, ROOM.rows / 2], wall: item.kind === 'wall' ? 'back' : null, along: item.kind === 'wall' ? ROOM.cols / 2 : null, ...from });
+  // you own one of each piece: if it's already out, find it here or bring it over from its room
+  const status = (item) => {
+    const spots = where[item.id] || [];
+    const left = copiesLeft(item.id, where);
+    if (left > 0) return { kind: 'free', left, owned: copiesOwned(item.id) };
+    const here = spots.find((x) => x.roomId === currentRoom);
+    if (here) return { kind: 'here', uid: here.uid };
+    return { kind: 'away', ...spots[0] };
+  };
+  const choose = (item) => {
+    const st = status(item);
+    if (st.kind === 'free') place(item);
+    else if (st.kind === 'here') { useUI.getState().closePanel(); useUI.getState().select(st.uid); useUI.getState().toast(`Your ${item.name.toLowerCase()} is already in this room`); }
+    else place(item, { fromRoom: st.roomId, fromUid: st.uid });
+  };
   const pick = (ids) => ids.map((id) => FURNITURE.find((f) => f.id === id)).filter((f) => f && kinds.includes(f.kind));
   const groups = LEVELS.flatMap((l) => [
     { key: `${l.level}-basics`, level: l.level, label: `${roomById[l.room]?.name ?? ''} basics`, items: pick(basicsFor(l)) },
@@ -81,14 +100,25 @@ function FurnitureTab({ kinds, level, unlocked }) {
       <div className="shop-grid">
         {g.items.map((item) => {
           const isUnlocked = unlocked.furniture.has(item.id);
-          const inRoom = placed.filter((p) => p.itemId === item.id).length;
+          const st = isUnlocked ? status(item) : null;
+          const awayName = st?.kind === 'away' ? roomById[st.roomId]?.name : null;
+          const label = !isUnlocked ? `, locked until level ${requiredLevel(item.id)}`
+            : st.kind === 'free' ? ', place in this room'
+            : st.kind === 'here' ? ', already in this room: show it'
+            : `, in the ${awayName}: bring it here`;
+          const meta = !isUnlocked ? FURNITURE_SETS[item.set]?.name
+            : st.kind === 'free' ? (st.owned > 1 ? `${st.left} of ${st.owned} to place` : 'Ready to place')
+            : st.kind === 'here' ? 'Tap to find it'
+            : 'Tap to bring it here';
           return (
-            <button key={item.id} className={`shop-cell ${isUnlocked ? '' : 'locked'}`} onClick={() => isUnlocked && place(item)} aria-disabled={!isUnlocked}
-              aria-label={`${item.name}${isUnlocked ? ', place in room' : `, locked until level ${requiredLevel(item.id)}`}`}>
+            <button key={item.id} className={`shop-cell ${isUnlocked ? '' : 'locked'} ${st && st.kind !== 'free' ? 'owned-out' : ''}`} onClick={() => isUnlocked && choose(item)} aria-disabled={!isUnlocked}
+              aria-label={`${item.name}${label}`}>
               <div className="shop-tile"><Thumb file={item.file} thumb={item.thumb} alt="" /></div>
               {!isUnlocked && <span className="lock-tag"><Lock size={11} /> Lv {requiredLevel(item.id)}</span>}
+              {st?.kind === 'here' && <span className="lock-tag placed-tag"><Check size={11} /> In this room</span>}
+              {st?.kind === 'away' && <span className="lock-tag placed-tag away"><Check size={11} /> In the {awayName}</span>}
               <span className="shop-name">{item.name}</span>
-              <span className="shop-meta">{FURNITURE_SETS[item.set]?.name}{isUnlocked && inRoom ? ` · ${inRoom} in room` : ''}</span>
+              <span className="shop-meta">{meta}</span>
             </button>
           );
         })}

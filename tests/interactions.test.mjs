@@ -39,3 +39,25 @@ test('the button says what will happen next', () => {
   assert.equal(actionLabel(interactionFor('set02_fluffy_bed'), false), 'Jump on the bed');
   assert.equal(interactionFor('set02_desk'), null);
 });
+
+// ── one of each ─────────────────────────────────────────
+import { copiesOwned, copiesLeft, whereIs, withinOwnership } from '../src/game/logic/ownership.js';
+
+test('you own one of each piece, or as many as a room comes with', () => {
+  assert.equal(copiesOwned('set02_desk'), 1);
+  assert.equal(copiesOwned('basic_dining_chair'), 3);
+  assert.equal(copiesOwned('basic_bookshelf'), 2);
+});
+
+test('a placed piece can’t come out of the catalogue again, in any room', () => {
+  const where = whereIs({ bedroom: [{ uid: 'a', itemId: 'set02_desk' }], kitchen: [{ uid: 'b', itemId: 'basic_dining_chair' }] });
+  assert.equal(copiesLeft('set02_desk', where), 0);
+  assert.equal(copiesLeft('basic_dining_chair', where), 2);
+  assert.equal(copiesLeft('set03_tv', where), 1);
+});
+
+test('a room doesn’t bring back basics you already put elsewhere', () => {
+  const where = whereIs({ bedroom: [{ uid: 'a', itemId: 'basic_bathtub' }, { uid: 'b', itemId: 'basic_dining_chair' }] });
+  const layout = [{ itemId: 'basic_bathtub' }, { itemId: 'basic_toilet' }, { itemId: 'basic_dining_chair' }, { itemId: 'basic_dining_chair' }, { itemId: 'basic_dining_chair' }];
+  assert.deepEqual(withinOwnership(layout, where).map((l) => l.itemId), ['basic_toilet', 'basic_dining_chair', 'basic_dining_chair']);
+});

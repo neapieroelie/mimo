@@ -12,6 +12,7 @@ import { actorPositions } from './logic/actors.js';
 import { CLUTTER } from '../config/progression.js';
 import { START_ROOM, roomById } from '../config/rooms.js';
 import { isRoomUnlocked, doorwaysFor, geomFor, activateRoom, fitToRoom } from './logic/rooms.js';
+import { whereIs, copiesLeft, withinOwnership } from './logic/ownership.js';
 
 /** What clutter must avoid in a room: where the character and pet stand, and the doorways. */
 const keepClear = (placed, roomId) => ({ points: actorPositions(placed, geomFor(roomId)).points, rects: doorwaysFor(roomId).rects });
@@ -73,14 +74,26 @@ function fromCells(placed) {
 /** What a room looks like the first time you walk in. */
 const startingLayout = (roomId) => [...(roomId === START_ROOM ? STARTING_ROOM : []), ...(roomById[roomId]?.basics || [])];
 
+/** Where every piece of furniture is, across the whole house: itemId → [{ roomId, uid }]. */
+export function houseWhere(s = useGame.getState()) {
+  const rooms = { [s.currentRoom]: s.placed };
+  for (const [id, d] of Object.entries(s.roomData || {})) if (id !== s.currentRoom) rooms[id] = d.placed;
+  return whereIs(rooms);
+}
+
+/** A room's first layout, minus anything you've already put somewhere else. */
+const firstLayout = (roomId, s) => withinOwnership(startingLayout(roomId), houseWhere(s));
+
 const previews = new Map();
 /** A room's furniture for showing it from next door: its saved layout, or how it will look when it opens. */
 export function roomLayoutFor(roomId) {
   const s = useGame.getState();
   if (roomId === s.currentRoom) return s.placed;
   if (s.roomData[roomId]) return s.roomData[roomId].placed;
-  if (!previews.has(roomId)) previews.set(roomId, furnish([], startingLayout(roomId), roomId));
-  return previews.get(roomId);
+  const layout = firstLayout(roomId, s);
+  const key = `${roomId}|${layout.map((l) => l.itemId).join(',')}`;
+  if (!previews.has(key)) previews.set(key, furnish([], layout, roomId));
+  return previews.get(key);
 }
 
 function startingRoom() {
@@ -185,7 +198,7 @@ export const useGame = create(
         if (!roomById[roomId] || roomId === s.currentRoom) return false;
         if (!isRoomUnlocked(roomId, levelForPoints(s.lifetimePoints))) return false;
         // first visit: the room comes with its basics
-        const next = s.roomData[roomId] || { placed: furnish([], startingLayout(roomId), roomId), clutter: [] };
+        const next = s.roomData[roomId] || { placed: furnish([], firstLayout(roomId, s), roomId), clutter: [] };
         const roomData = { ...s.roomData, [s.currentRoom]: { placed: s.placed, clutter: s.clutter } };
         delete roomData[roomId];
         activateRoom(roomId);
@@ -195,7 +208,9 @@ export const useGame = create(
       clearDoorwayNotice() { set({ doorwayNotice: 0 }); },
 
       // ── Room ────────────────────────────────────────────
+      /** Place a piece from the catalogue (null if you've already placed all you own of it). */
       placeItem(placement) {
+        if (copiesLeft(placement.itemId, houseWhere(get())) <= 0) return null;
         const p = { uid: uid(), ...placement };
         set((s) => {
           const placed = [...s.placed, p];
@@ -210,6 +225,25 @@ export const useGame = create(
           const placed = s.placed.map((p) => (p.uid === uidToMove ? { uid: p.uid, ...placement } : p));
           return { placed, clutter: relocateCovered(placed, s.clutter, keepClear(placed, s.currentRoom)) };
         });
+      },
+      /**
+       * Move a piece here from another room. Anything standing on it there is put away.
+       * Returns how many things were put away, or null if it isn't there.
+       */
+      bringItem(fromRoom, fromUid, placement) {
+        const s = get();
+        const there = s.roomData[fromRoom]?.placed || [];
+        const piece = there.find((p) => p.uid === fromUid);
+        if (!piece || fromRoom === s.currentRoom) return null;
+        const deps = new Set(dependents(there, fromUid).map((d) => d.uid));
+        const left = there.filter((p) => p.uid !== fromUid && !deps.has(p.uid));
+        const placed = [...s.placed, { uid: piece.uid, ...placement }]; // same uid: a lamp stays on, the TV keeps its channel
+        set({
+          roomData: { ...s.roomData, [fromRoom]: { ...s.roomData[fromRoom], placed: left } },
+          placed,
+          clutter: relocateCovered(placed, s.clutter, keepClear(placed, s.currentRoom)),
+        });
+        return deps.size;
       },
       removeItem(uidToRemove) {
         set((s) => {

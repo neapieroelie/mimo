@@ -47,7 +47,10 @@ npm run dev:all        # game on http://localhost:5173  +  AI proxy on :8787
 8. **Furniture, Sims-style**: **drag** a piece to move it (let go to put it down; a spot that doesn't work sends it
    back). **Click** to select, **click again** (or **R**, or right-click) to turn it 45°. Selected: **M** picks it up,
    **Delete** puts it away, **Enter / Esc** done. On touch screens, tap to select first, then drag.
-   The bar still has **Move / Rotate 45° / Put away**. **Chairs tuck into tables and desks**: bring one close and
+   The bar still has **Move / Rotate 45° / Put away**.
+   **You own one of each piece** (a room's basics can come in sets: three dining chairs, two bookshelves).
+   In the catalogue, a piece that's already out says **In this room** (tap to find it) or **In the Kitchen**
+   (tap to bring it over: it leaves that room). Put a piece away to get it back in the catalogue. **Chairs tuck into tables and desks**: bring one close and
    it snaps into a seat spot facing the table. Small decor sits anywhere on a table, shelf or desk top
    and rides along when you move the table. The Wavy Frame hangs on either wall.
 9. **Tidy up**: tap clutter to select it or tidy the whole room; confirm the point cost.
