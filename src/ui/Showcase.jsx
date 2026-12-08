@@ -27,6 +27,75 @@ function setMorph(root, key, value) {
   });
 }
 
+const ZERO = [0, 0, 0];
+const wave01 = (x) => 0.5 - 0.5 * Math.cos(x); // 0 → 1 → 0, smooth at both ends
+
+/**
+ * The pose for a move at time k (seconds since it started): joint → [x, y, z]
+ * rotations, plus a hop height and a turn. Everything is a smooth curve of time.
+ */
+function poseFor(move, k, t) {
+  const breathe = Math.sin(t * 1.7);
+  const P = {
+    chest: [breathe * 0.02, 0, 0],
+    upperArm_L: [0.05, 0, 0.12], upperArm_R: [0.05, 0, -0.12],
+    head: [0, Math.sin(t * 0.6) * 0.06, 0],
+  };
+  let y = 0;
+  let spin = Math.sin(t * 0.45) * 0.1;
+  if (move === 'wave') {
+    const w = Math.sin(k * 6.2); // about once a second
+    // the right arm up and out to the side, the forearm swinging like a wiper
+    P.upperArm_R = [0, 0, -1.85];
+    P.lowerArm_R = [0, 0, -0.15 + w * 0.4];
+    P.spine = [0, 0, -0.05];
+    P.head = [0.02, -0.12, 0.08 + w * 0.02];
+    P.upperArm_L = [0.08, 0, 0.18];
+    spin = -0.12;
+  } else if (move === 'dance') {
+    // a little bop: sway side to side on the beat, elbows bent, fists pumping
+    const b = k * Math.PI * 2 * 1.6; // ~96 bpm
+    const side = Math.sin(b / 2);
+    const bounce = wave01(b);
+    y = bounce * 0.025;
+    P.hips = [0, side * 0.18, 0];
+    P.spine = [0.03, -side * 0.08, side * 0.08];
+    P.head = [0.04 + bounce * 0.06, side * 0.1, -side * 0.1];
+    P.upperArm_L = [-0.25 - 0.3 * side, 0, 0.08];
+    P.upperArm_R = [-0.25 + 0.3 * side, 0, -0.08];
+    P.lowerArm_L = [-1.25 - 0.2 * bounce, 0, 0];
+    P.lowerArm_R = [-1.25 - 0.2 * bounce, 0, 0];
+    P.thigh_L = [-0.16 * bounce - 0.12 * Math.max(0, side), 0, 0];
+    P.shin_L = [0.3 * bounce + 0.2 * Math.max(0, side), 0, 0];
+    P.thigh_R = [-0.16 * bounce - 0.12 * Math.max(0, -side), 0, 0];
+    P.shin_R = [0.3 * bounce + 0.2 * Math.max(0, -side), 0, 0];
+    spin = side * 0.3;
+  } else if (move === 'twirl') {
+    const r = Math.min(1, k / 0.6); // speed up gently
+    spin = (k - 0.3 * r) * 3.4 * r;
+    y = wave01(k * 6.8) * 0.02;
+    P.upperArm_L = [0, 0, 1.25];
+    P.upperArm_R = [0, 0, -1.25];
+    P.lowerArm_L = [0, 0, 0.25];
+    P.lowerArm_R = [0, 0, -0.25];
+    P.head = [-0.12, 0, 0.08];
+  } else if (move === 'cheer') {
+    // hop, hop, arms up in a V
+    const hop = wave01(k * 7);
+    const pump = Math.sin(k * 7) * 0.12;
+    y = Math.pow(hop, 1.5) * 0.07;
+    P.upperArm_L = [-0.15, 0, 1.55 + pump];
+    P.upperArm_R = [-0.15, 0, -1.55 - pump];
+    P.lowerArm_L = [0, 0, 0.45];
+    P.lowerArm_R = [0, 0, -0.45];
+    P.thigh_L = [-0.3 * (1 - hop), 0, 0]; P.shin_L = [0.5 * (1 - hop), 0, 0];
+    P.thigh_R = [-0.3 * (1 - hop), 0, 0]; P.shin_R = [0.5 * (1 - hop), 0, 0];
+    P.head = [-0.12, 0, 0];
+    spin = 0;
+  }
+  return { pose: P, y, spin };
+}
+
 function Dancer({ move }) {
   const outfit = useGame((s) => s.outfit);
   const look = useGame((s) => s.look);
@@ -48,60 +117,29 @@ function Dancer({ move }) {
   }, [rig, look?.face, move]);
 
   const outer = useRef();
-  const st = useRef({ t0: 0, last: move });
-  useFrame(({ clock }) => {
+  const st = useRef({ t0: 0, last: null, pose: {}, y: 0, spin: 0 });
+  useFrame(({ clock }, delta) => {
     const B = rig.bones;
     const R = rig.rest;
     const t = clock.elapsedTime;
-    if (st.current.last !== move) { st.current = { t0: t, last: move }; }
-    const k = t - st.current.t0;
-    for (const [name, b] of Object.entries(B)) { b.rotation.set(0, 0, 0); b.position.copy(R[name]); }
-    let y = 0;
-    let spin = Math.sin(t * 0.5) * 0.12;
-    const breathe = Math.sin(t * 1.8);
-    B.chest.rotation.x = breathe * 0.02;
-    if (move === 'wave') {
-      // right hand up and waving, a little lean
-      B.upperArm_R.rotation.z = -1.95;
-      B.upperArm_R.rotation.x = -0.35;
-      B.lowerArm_R.rotation.z = -0.15 + Math.sin(k * 9) * 0.5;
-      B.upperArm_L.rotation.x = 0.15;
-      B.spine.rotation.z = 0.08;
-      B.head.rotation.z = 0.12 + Math.sin(k * 3) * 0.04;
-    } else if (move === 'dance') {
-      const beat = k * Math.PI * 2 * 1.9; // ~114 bpm
-      y = Math.abs(Math.sin(beat / 2)) * 0.05;
-      B.hips.rotation.y = Math.sin(beat / 2) * 0.35;
-      B.hips.position.y += -Math.abs(Math.sin(beat / 2)) * 0.02;
-      B.spine.rotation.z = Math.sin(beat / 2) * 0.15;
-      B.head.rotation.z = -Math.sin(beat / 2) * 0.2;
-      B.head.rotation.x = Math.sin(beat) * 0.08;
-      const up = Math.sin(beat / 2) > 0;
-      B.upperArm_L.rotation.z = up ? 2.1 : 0.6;
-      B.upperArm_R.rotation.z = up ? -0.6 : -2.1;
-      B.lowerArm_L.rotation.x = -0.6;
-      B.lowerArm_R.rotation.x = -0.6;
-      B.thigh_L.rotation.x = up ? -0.35 : 0;
-      B.shin_L.rotation.x = up ? 0.6 : 0;
-      B.thigh_R.rotation.x = up ? 0 : -0.35;
-      B.shin_R.rotation.x = up ? 0 : 0.6;
-      spin = Math.sin(beat / 4) * 0.3;
-    } else if (move === 'twirl') {
-      spin = k * 4.5;
-      B.upperArm_L.rotation.z = 1.3;
-      B.upperArm_R.rotation.z = -1.3;
-      y = Math.abs(Math.sin(k * 4.5)) * 0.03;
-      B.head.rotation.x = -0.1;
-    } else if (move === 'cheer') {
-      const hop = Math.abs(Math.sin(k * 5));
-      y = hop * 0.12;
-      B.upperArm_L.rotation.z = 2.6 + Math.sin(k * 10) * 0.15;
-      B.upperArm_R.rotation.z = -2.6 - Math.sin(k * 10) * 0.15;
-      B.thigh_L.rotation.x = -hop * 0.5; B.shin_L.rotation.x = hop * 0.9;
-      B.thigh_R.rotation.x = -hop * 0.5; B.shin_R.rotation.x = hop * 0.9;
-      B.head.rotation.x = -0.15;
+    const dt = Math.min(delta, 1 / 20);
+    const s = st.current;
+    if (s.last !== move) { s.t0 = t; s.last = move; }
+    const { pose, y, spin } = poseFor(move, t - s.t0, t);
+    // every joint eases toward its pose, so moves blend instead of snapping
+    const ease = 1 - Math.exp(-dt * 7);
+    for (const [name, b] of Object.entries(B)) {
+      const want = pose[name] || ZERO;
+      const cur = s.pose[name] || (s.pose[name] = [0, 0, 0]);
+      for (let i = 0; i < 3; i++) cur[i] += (want[i] - cur[i]) * ease;
+      b.rotation.set(cur[0], cur[1], cur[2]);
+      b.position.copy(R[name]);
     }
-    if (outer.current) { outer.current.position.y = y; outer.current.rotation.y = spin; }
+    s.y += (y - s.y) * (1 - Math.exp(-dt * 12));
+    let d = spin - s.spin; // turn the short way round
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    s.spin += d * (move === 'twirl' ? 1 - Math.exp(-dt * 10) : ease);
+    if (outer.current) { outer.current.position.y = s.y; outer.current.rotation.y = s.spin; }
   });
   return <group ref={outer}><primitive object={rig.group} /></group>;
 }

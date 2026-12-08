@@ -15,7 +15,7 @@ export const SKIN_TONES = [
 ];
 
 export const HAIR_STYLES = [
-  { id: 'short', name: 'Short' },
+  { id: 'short', name: 'Short (original)' },
   { id: 'bob', name: 'Bob' },
   { id: 'long', name: 'Long' },
   { id: 'ponytail', name: 'Ponytail' },
