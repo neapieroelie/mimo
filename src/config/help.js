@@ -74,21 +74,6 @@ export const FAQ = [
     ],
   },
   {
-    q: 'What are the things with a ? above them?',
-    a: [
-      'Things you own but don’t really use. Click one to decide: **keep**, **donate**, **sell** (money goes in your savings jar), **fix** or **recycle**. There’s no wrong answer.',
-      'Parcels (with a 📦 above them) are things you bought from a temptation. You can keep them, return them for a full refund, donate or sell them.',
-    ],
-  },
-  {
-    q: 'Why does my phone keep buzzing?',
-    a: [
-      'Temptations: pretend sales, drops and hauls, like the ones on your real phone. **Buy it**, put it on your **wishlist** (Mimo asks you again after a short wait) or choose **Not today**. Ignoring the notification is fine too.',
-      'After you decide, Mimo names the sales trick it used (fake countdowns, “only 2 left”, buy now pay later…) so you can spot it in real life.',
-      'It’s all pretend money. Click your **savings jar** (top left) to see your wishlist and to make temptations come more often, less often or not at all.',
-    ],
-  },
-  {
     q: 'How do I play music or my own playlist?',
     a: [
       'Your record player sits on your desk. Walk up to it and press **E** (or select it → **Play a record**).',

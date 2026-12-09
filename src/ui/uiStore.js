@@ -16,14 +16,6 @@ export const useUI = create((set, get) => ({
   selectedUid: null,
   selectedClutter: [], // clutter ids chosen for tidying
   tidyOpen: false,
-  /** The thing on the floor being sorted (clutter id), or null. */
-  sorting: null,
-  /** Move-in day just finished: show the summary. */
-  moveInSummary: false,
-  /** The temptation on screen: { kind: 'offer', offerId } | { kind: 'wish', wishId }, phase 'buzz' | 'open' | 'reveal', result */
-  tempt: null,
-  /** How often temptations come: 'often' | 'sometimes' | 'off' (kept on this device). */
-  temptPace: (() => { try { return localStorage.getItem('mimo-tempt-pace') || 'sometimes'; } catch { return 'sometimes'; } })(),
   levelUps: [], // queue of level objects to celebrate
   toasts: [],
   aiStatus: { live: false, model: null, checked: false },
@@ -56,11 +48,6 @@ export const useUI = create((set, get) => ({
   })),
   openTidy: (ids = []) => set({ tidyOpen: true, selectedClutter: ids, selectedUid: null, panel: null }),
   closeTidy: () => set({ tidyOpen: false, selectedClutter: [] }),
-  openSort: (sorting) => set({ sorting, selectedUid: null, tidyOpen: false, selectedClutter: [] }),
-  closeSort: () => set({ sorting: null }),
-  setMoveInSummary: (moveInSummary) => set({ moveInSummary }),
-  setTempt: (tempt) => set({ tempt }),
-  setTemptPace: (temptPace) => { try { localStorage.setItem('mimo-tempt-pace', temptPace); } catch { /* ignore */ } set({ temptPace }); },
 
   queueLevelUps: (levels) => set((s) => ({ levelUps: [...s.levelUps, ...levels] })),
   shiftLevelUp: () => set((s) => ({ levelUps: s.levelUps.slice(1) })),
@@ -90,6 +77,3 @@ export const useUI = create((set, get) => ({
   resetJournal: (view = 'contents') => set({ journal: { view } }),
   setAIStatus: (aiStatus) => set({ aiStatus: { ...aiStatus, checked: true } }),
 }));
-
-// test hook (screenshots / browser checks), like window.__mimoGame
-if (typeof window !== 'undefined') window.__mimoUI = useUI;

@@ -20,8 +20,7 @@ export function LevelUp() {
   const confetti = useMemo(() => Array.from({ length: 28 }, (_, i) => ({
     left: Math.random() * 100, delay: Math.random() * 0.8, color: ['#D6B4B0', '#E4D3A5', '#B6C1A8', '#B4C2CB', '#C6BCCB'][i % 5],
   })), [level?.level]); // eslint-disable-line react-hooks/exhaustive-deps
-  const loopBusy = useUI((s) => !!(s.sorting || s.moveInSummary || (s.tempt && s.tempt.phase !== 'buzz')));
-  const showing = !!level && !panel && !menu && !loopBusy; // after the card you're looking at
+  const showing = !!level && !panel && !menu;
   useEffect(() => { if (showing) sfx('chime'); }, [showing, level?.level]);
   if (!showing) return null; // wait until panels and menus close
 

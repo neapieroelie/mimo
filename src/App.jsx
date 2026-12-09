@@ -9,8 +9,6 @@ import Journal from './ui/journal/Journal.jsx';
 import Catalogue from './ui/Catalogue.jsx';
 import { LevelUp, Toasts, PrototypePanel, RoomFade } from './ui/Overlays.jsx';
 import Menus from './ui/Menus.jsx';
-import { MoveInIntro, MoveInChip, SortCard, MoveInSummary } from './ui/MoveIn.jsx';
-import { TemptationDirector, Temptation, JarHud } from './ui/Temptations.jsx';
 import { useUI } from './ui/uiStore.js';
 import { useGame } from './game/store.js';
 import { Logo } from './ui/brand/Brand.jsx';
@@ -53,14 +51,7 @@ export default function App() {
       {panel === 'music' && <MusicPanel />}
       {!panel && <NowPlaying />}
       <SpotifyDock />
-      {!panel && <JarHud />}
-      <MoveInChip />
-      <SortCard />
-      <Temptation />
-      <TemptationDirector />
       <Menus />
-      <MoveInIntro />
-      <MoveInSummary />
       <LevelUp />
       <Toasts />
       <Boot />

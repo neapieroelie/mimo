@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Sparkles, RotateCw, RotateCcw, Move, PackageOpen, Check, X, Leaf, ChevronsUp, Eye, Hand, Tv, Pause, Disc3 } from 'lucide-react';
 import { queueJump, actor } from '../scene/actorState.js';
 import { Logo, ICONS } from './brand/Brand.jsx';
@@ -25,7 +25,6 @@ export default function HUD() {
   const ui = useUI();
   const info = levelInfo(lifetime);
   const condition = conditionFor(clutter.length);
-  const rubbish = clutter.filter((c) => !c.stuff).length; // things to sort have their own card
   const room = roomById[useGame((s) => s.currentRoom)];
   // once, after an old save got doors: say what was put away
   const doorwayNotice = useGame((s) => s.doorwayNotice);
@@ -41,9 +40,7 @@ export default function HUD() {
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
       const u = useUI.getState();
-      const mi = useGame.getState().moveIn;
-      const busyNow = u.menu || u.panel || u.placement || u.selectedUid || u.tidyOpen || u.view === 'eyes' || u.levelUps.length || document.fullscreenElement
-        || u.sorting || u.moveInSummary || (u.tempt && u.tempt.phase !== 'buzz') || (mi?.status === 'todo' && !mi.introSeen);
+      const busyNow = u.menu || u.panel || u.placement || u.selectedUid || u.tidyOpen || u.view === 'eyes' || u.levelUps.length || document.fullscreenElement;
       if (!busyNow) setTimeout(() => { const v = useUI.getState(); if (!v.menu && !v.panel) v.openMenu('settings'); }, 0);
     };
     window.addEventListener('keydown', onKey, true);
@@ -119,10 +116,10 @@ export default function HUD() {
               <span className="disc"><img src={ICONS.cart} alt="" /></span><span>catalogue</span>
             </button>
           </nav>
-          {rubbish > 0 && (
+          {clutter.length > 0 && (
             <button className="context-pill" onClick={() => ui.openTidy([])}>
               <span className="dot"><Sparkles size={18} aria-hidden /></span>
-              Tidy up · {rubbish} {rubbish === 1 ? 'thing' : 'things'}
+              Tidy up · {clutter.length} {clutter.length === 1 ? 'thing' : 'things'}
             </button>
           )}
           <button className="proto-chip" onClick={() => ui.openPanel('prototype')}>Prototype</button>
@@ -388,8 +385,7 @@ function SelectionBar() {
 }
 
 function TidyBar() {
-  const all = useGame((s) => s.clutter);
-  const clutter = useMemo(() => all.filter((c) => !c.stuff), [all]); // things to sort have their own card
+  const clutter = useGame((s) => s.clutter);
   const available = useGame((s) => s.availablePoints);
   const selected = useUI((s) => s.selectedClutter).filter((id) => clutter.some((c) => c.id === id));
   const [confirming, setConfirming] = useState(null); // { ids, cost, label }
