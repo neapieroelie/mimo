@@ -35,11 +35,15 @@ function recolourable(mesh) {
           float isSkin = smoothstep(0.12, 0.38, lum);
           vec3 skinK = uSkin / max(uSkinFrom, vec3(0.001));
           vec3 hairK = uHair / max(uHairFrom, vec3(0.001));
-          // with its own hair hidden, the painted hairline on the head becomes skin too
-          diffuseColor.rgb *= mix(mix(hairK, skinK, uHideHair), skinK, isSkin);
+          vec3 painted = diffuseColor.rgb * mix(hairK, skinK, isSkin);
+          // with its own hair hidden, the painted hair and its dark jagged outline on the
+          // scalp become plain skin, so the head is one smooth colour under any style
+          // (a stricter test here, so the soft edge of the outline goes too)
+          vec3 bare = mix(uSkin, diffuseColor.rgb * skinK, smoothstep(0.5, 0.68, lum));
+          diffuseColor.rgb = mix(painted, bare, uHideHair);
         }`);
   };
-  m.customProgramCacheKey = () => 'mimo-avatar-look-2';
+  m.customProgramCacheKey = () => 'mimo-avatar-look-3';
   mesh.material = m;
   mesh.userData.look = u;
   return u;
