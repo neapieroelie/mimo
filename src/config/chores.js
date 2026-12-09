@@ -52,8 +52,4 @@ export const CHORE_RULES = {
   forgotPoints: 3,
   /** doing it late anyway */
   latePoints: 1,
-  /** forgetting one also scatters this many extra bits of rubbish (the house gets messier) */
-  spreadPieces: 2,
-  /** what the extra rubbish can be */
-  spread: ['soda_can', 'chip_bag', 'candy_wrappers', 'paper_balls', 'plastic_bag', 'takeout_cup', 'clothes_pile_tees', 'receipt'],
 };

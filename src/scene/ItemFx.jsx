@@ -13,8 +13,8 @@ import { actor } from './actorState.js';
 import { paintChannel, CHANNEL_GLOW } from './tvShows.js';
 import { useMusic } from '../audio/music.js';
 import { useGame } from '../game/store.js';
-import { plantsWilting, choreById } from '../game/logic/chores.js';
-import ChoreMess, { HAS_MESS } from './ChoreMess.jsx';
+import { choreOpen } from '../game/choreEvents.js';
+import { plantsWilting } from '../game/logic/chores.js';
 import { ITEM_BOUNDS } from '../config/itemBounds.js';
 import { playTv } from '../audio/tv.js';
 import { loopNoise, sfx } from '../audio/engine.js';
@@ -541,19 +541,14 @@ export default function ItemFx({ p, root, castLight }) {
   const clock = CLOCKS.has(p.itemId) && <ClockFx root={root} />;
   // to-dos: a shine when one is done here; dirty dishes waiting by the kitchen sink
   const sparkleAt = useProps((s) => s.sparkles?.[p.uid]);
-  // a to-do waiting here: what it looks like until it's done (level 2 = forgotten, worse)
-  const need = useGame((s) => {
-    const t = s.chores?.list?.find((x) => !x.done && HAS_MESS.has(x.id) && Array.isArray(choreById[x.id]?.items) && choreById[x.id].items.includes(p.itemId));
-    return t ? `${t.id}:${t.forgot ? 2 : 1}` : null;
-  });
-  const [needId, needLevel] = need ? [need.split(':')[0], Number(need.split(':')[1])] : [null, 0];
+  const dishes = useGame((s) => p.itemId === 'basic_kitchen_sink' && choreOpen(s, 'wash_dishes'));
   const wilting = useGame((s) => def?.particle === 'drops' && plantsWilting(s.chores?.list));
   const b = ITEM_BOUNDS[p.itemId] || [0.6, 0.6, 0.6, 0, 0];
   const chore = (
     <>
       {sparkleAt && <Burst at={[b[3], Math.min(b[2], 1.4) * 0.85, b[4]]} name="sparkle" startedAt={sparkleAt} count={9} life={1.5} up={0.4} out={Math.max(0.25, b[0] * 0.35)} size={0.09} />}
-      {needId && <ChoreMess choreId={needId} uid={p.uid} bounds={b} top={MESS_TOP[p.itemId] ?? def?.top} level={needLevel} extra={needId === 'dust_tv' && def?.screen ? <DustyScreen screen={def.screen} level={needLevel} /> : null} />}
-      {def?.particle === 'drops' && <WiltFx root={root} droop={wilting ? 0.75 : needId === 'water_plant' ? 0.9 : 1} />}
+      {dishes && <DirtyDishes />}
+      {def?.particle === 'drops' && <WiltFx root={root} wilting={wilting} />}
     </>
   );
   if (!def) return <>{sway}{clock}{chore}</>;
@@ -575,26 +570,30 @@ export default function ItemFx({ p, root, castLight }) {
 }
 
 /** A forgotten plant slowly droops (BoopFx applies it), and perks up once watered. */
-function WiltFx({ root, droop }) {
+function WiltFx({ root, wilting }) {
   useFrame((_, dt) => {
     if (!root) return;
+    const want = wilting ? 0.8 : 1;
     const w = root.userData.wilt ?? 1;
-    root.userData.wilt = w + (droop - w) * Math.min(1, dt * (droop < w ? 0.8 : 3));
+    root.userData.wilt = w + (want - w) * Math.min(1, dt * (wilting ? 0.8 : 3));
   });
   return null;
 }
 
-/** Where things sit on an item, when it isn't simply the top of its box. */
-const MESS_TOP = { basic_kitchen_sink: 0.9, basic_sink: 0.8, basic_stove: 0.876, basic_sofa: 0.47, set01_bean_couch: 0.4, set03_l_couch: 0.44, basic_tv_stand: 0.55, set03_tv: 0.45, basic_office_desk: 0.75 };
-
-/** A grey film of dust over a TV screen. */
-function DustyScreen({ screen, level }) {
-  const { at, size } = screen;
+/** A little stack of plates and a mug beside the kitchen sink, until the dishes are done. */
+const plateMat = new THREE.MeshStandardMaterial({ color: '#F4EFE6', roughness: 0.5 });
+const smudgeMat = new THREE.MeshStandardMaterial({ color: '#C9A27E', roughness: 0.9 });
+const mugMat = new THREE.MeshStandardMaterial({ color: '#D6B4B0', roughness: 0.6 });
+function DirtyDishes() {
   return (
-    <mesh position={[at[0], at[1], at[2] + 0.012]}>
-      <planeGeometry args={size} />
-      <meshStandardMaterial color="#D8D2C7" transparent opacity={0.55 + level * 0.2} roughness={1} depthWrite={false} />
-    </mesh>
+    <group position={[0.33, 0.885, 0.0]}>
+      {[0, 1, 2, 3].map((i) => (
+        <group key={i} position={[(i % 2) * 0.012, i * 0.022, (i % 3) * 0.008]} rotation={[0, i * 0.7, 0]}>
+          <mesh castShadow material={plateMat}><cylinderGeometry args={[0.1, 0.075, 0.018, 24]} /></mesh>
+          <mesh position={[0.03, 0.0095, 0.02]} rotation={[-Math.PI / 2, 0, 0]} material={smudgeMat}><circleGeometry args={[0.025, 12]} /></mesh>
+        </group>
+      ))}
+      <mesh castShadow position={[-0.15, 0.05, 0.04]} material={mugMat}><cylinderGeometry args={[0.04, 0.036, 0.09, 18]} /></mesh>
+    </group>
   );
 }
-

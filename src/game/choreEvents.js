@@ -36,7 +36,7 @@ export function announceForgotten(results) {
   sfx('uhoh');
   const r = results[0];
   const c = choreById[r.id];
-  const bits = [r.points ? `−${r.points} points` : null, r.spend ? `−$${r.spend} spent` : null, r.mess ? `+${r.mess} mess` : null].filter(Boolean).join(' · ');
+  const bits = [r.points ? `−${r.points} points` : null, r.spend ? `−$${r.spend} spent` : null, r.mess ? 'mess left behind' : null].filter(Boolean).join(' · ');
   ui.toast(`😟 Forgot: ${c.label.toLowerCase()}. ${r.line}${bits ? ` ${bits}` : ''}`, 5200);
   return results.some((x) => x.tempt);
 }
