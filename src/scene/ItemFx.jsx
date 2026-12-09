@@ -12,9 +12,6 @@ import { useProps, isOn, CHANNELS } from './interact.js';
 import { actor } from './actorState.js';
 import { paintChannel, CHANNEL_GLOW } from './tvShows.js';
 import { useMusic } from '../audio/music.js';
-import { useGame } from '../game/store.js';
-import { choreOpen } from '../game/choreEvents.js';
-import { ITEM_BOUNDS } from '../config/itemBounds.js';
 import { playTv } from '../audio/tv.js';
 import { loopNoise, sfx } from '../audio/engine.js';
 
@@ -95,7 +92,7 @@ function Emitter({ at, name, count = 5, life = 2.2, rise = 0.5, spread = 0.08, s
 }
 
 /** A one-off burst of sprites from `at` when `startedAt` changes (hearts, sparkles, splash). */
-export function Burst({ at, name, startedAt, count = 6, life = 1.2, up = 0.5, out = 0.18, size = 0.08, gravity = 0 }) {
+function Burst({ at, name, startedAt, count = 6, life = 1.2, up = 0.5, out = 0.18, size = 0.08, gravity = 0 }) {
   const refs = useRef([]);
   const mat = useMemo(() => Array.from({ length: count }, () => new THREE.SpriteMaterial({ map: icon(name), transparent: true, depthWrite: false })), [name, count]);
   useEffect(() => () => mat.forEach((m) => m.dispose()), [mat]);
@@ -537,17 +534,7 @@ export default function ItemFx({ p, root, castLight }) {
   const on = def?.fx === 'music' ? musicOn : isOn(p.uid, p.itemId, { [p.uid]: toggled });
   const sway = swaysFor(p.itemId) && <SwayFx p={p} root={root} />;
   const clock = CLOCKS.has(p.itemId) && <ClockFx root={root} />;
-  // to-dos: a shine when one is done here; dirty dishes waiting by the kitchen sink
-  const sparkleAt = useProps((s) => s.sparkles?.[p.uid]);
-  const dishes = useGame((s) => p.itemId === 'basic_kitchen_sink' && choreOpen(s, 'wash_dishes'));
-  const b = ITEM_BOUNDS[p.itemId] || [0.6, 0.6, 0.6, 0, 0];
-  const chore = (
-    <>
-      {sparkleAt && <Burst at={[b[3], Math.min(b[2], 1.4) * 0.85, b[4]]} name="sparkle" startedAt={sparkleAt} count={9} life={1.5} up={0.4} out={Math.max(0.25, b[0] * 0.35)} size={0.09} />}
-      {dishes && <DirtyDishes />}
-    </>
-  );
-  if (!def) return <>{sway}{clock}{chore}</>;
+  if (!def) return sway || clock || null;
   const props = { p, def, on, channel, pulseAt, root, castLight };
   const Fx = {
     tv: TvFx, light: LightFx, music: MusicFx, shower: ShowerFx, stove: StoveFx,
@@ -560,25 +547,6 @@ export default function ItemFx({ p, root, castLight }) {
       {def.fx !== 'music' && def.fx !== 'light' && <ItemSound def={def} on={on} channel={channel} pulseAt={pulseAt} />}
       {sway}
       {clock}
-      {chore}
     </>
-  );
-}
-
-/** A little stack of plates and a mug beside the kitchen sink, until the dishes are done. */
-const plateMat = new THREE.MeshStandardMaterial({ color: '#F4EFE6', roughness: 0.5 });
-const smudgeMat = new THREE.MeshStandardMaterial({ color: '#C9A27E', roughness: 0.9 });
-const mugMat = new THREE.MeshStandardMaterial({ color: '#D6B4B0', roughness: 0.6 });
-function DirtyDishes() {
-  return (
-    <group position={[0.33, 0.885, 0.0]}>
-      {[0, 1, 2, 3].map((i) => (
-        <group key={i} position={[(i % 2) * 0.012, i * 0.022, (i % 3) * 0.008]} rotation={[0, i * 0.7, 0]}>
-          <mesh castShadow material={plateMat}><cylinderGeometry args={[0.1, 0.075, 0.018, 24]} /></mesh>
-          <mesh position={[0.03, 0.0095, 0.02]} rotation={[-Math.PI / 2, 0, 0]} material={smudgeMat}><circleGeometry args={[0.025, 12]} /></mesh>
-        </group>
-      ))}
-      <mesh castShadow position={[-0.15, 0.05, 0.04]} material={mugMat}><cylinderGeometry args={[0.04, 0.036, 0.09, 18]} /></mesh>
-    </group>
   );
 }

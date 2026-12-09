@@ -1,6 +1,6 @@
 // Player character: code rig (see autoRig.js) + procedural idle / walk / jump,
 // keyboard + tap-to-walk movement with collision, and the capybara following.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { EYES } from '../config/room.js';
 import { useGLTF } from '@react-three/drei';
@@ -21,9 +21,7 @@ import { actor } from './actorState.js';
 import { sfx } from '../audio/engine.js';
 import { doorAt } from '../game/logic/rooms.js';
 import { stepIntoDoor, clearLockedNotice } from './travel.js';
-import { interact, nearestUsable, stopScript, petCapybara } from './interact.js';
-import { Burst } from './ItemFx.jsx';
-import { choreOpen } from '../game/choreEvents.js';
+import { interact, nearestUsable, stopScript } from './interact.js';
 import { interactionFor } from '../config/interactions.js';
 
 const CLICK_SLOP = 6;
@@ -488,40 +486,27 @@ export function Pet() {
   const blocked = useMemo(() => blockedSet(placed, ROOM, roomObstacles(room)), [placed, room]);
   const ref = useRef();
   const inner = useRef();
-  const st = useRef({ pos: [actor.pos[0] + 0.7, actor.pos[1] + 0.5], facing: Math.PI / 4 + 0.4, moving: 0, phase: 0, treat: 0 });
-  // a treat or a cuddle: happy face (and the apple) for a moment, with hearts
-  const [treatAt, setTreatAt] = useState(0);
-  const [fed, setFed] = useState(false);
-  const treating = treatAt > 0;
-  useEffect(() => {
-    if (!treatAt) return undefined;
-    const id = setTimeout(() => setTreatAt(0), 2800);
-    return () => clearTimeout(id);
-  }, [treatAt]);
-  const hungry = useGame((s) => choreOpen(s, 'feed_capy'));
+  const st = useRef({ pos: [actor.pos[0] + 0.7, actor.pos[1] + 0.5], facing: Math.PI / 4 + 0.4, moving: 0, phase: 0 });
 
   useEffect(() => {
-    const look = treating ? { mood: { happy: 1 }, show: fed ? ['Capy_Apple', 'Capy_Blush'] : ['Capy_Blush'] } : {
+    const look = {
       tidy: { mood: { happy: 1 }, show: ['Capy_Apple', 'Capy_Blush'] },
       lived_in: { mood: { happy: 0.4 }, show: ['Capy_Apple'] },
       messy: { mood: { sad: 0.8 }, show: ['Capy_Sweat'] },
       very_messy: { mood: { sick: 1 }, show: ['Capy_Apple_Rotten', 'Capy_Bandage', 'Capy_Tears'] },
     }[condition];
     PET.moods.forEach((m) => setMorph(root, 'Capy_Face', m, look.mood[m] || 0));
-    // (the look above is the room's mood unless there's a treat going on)
     const props = Object.values(PET.props);
     root.traverse((o) => {
       if (!o.isMesh) return;
       const match = props.filter((pre) => o.name.startsWith(pre)).sort((x, y) => y.length - x.length)[0];
       if (match) o.visible = look.show.includes(match);
     });
-  }, [root, condition, treating, fed]);
+  }, [root, condition]);
 
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20);
     const s = st.current;
-    actor.petPos = s.pos;
-    if (actor.petTreat && actor.petTreat.at !== s.treat) { s.treat = actor.petTreat.at; setFed(!!actor.petTreat.feed); setTreatAt(performance.now()); }
     if (actor.petTeleport) {
       // came through a door: the capybara comes too
       actor.petTeleport = false;
@@ -557,54 +542,17 @@ export function Pet() {
       ref.current.rotation.y = s.facing;
     }
     if (inner.current) {
-      const excited = actor.script?.kind === 'bounce' || (treatAt && performance.now() - treatAt < 1600);
+      const excited = actor.script?.kind === 'bounce';
       const hop = s.moving ? Math.abs(Math.sin(s.phase)) * 0.035 : excited ? Math.abs(Math.sin(clock.elapsedTime * 7)) * 0.07 : Math.max(0, Math.sin(clock.elapsedTime * 1.6)) * 0.012;
       inner.current.position.y = hop;
       inner.current.rotation.z = s.moving ? Math.sin(s.phase) * 0.06 : 0;
     }
   });
 
-  const click = (e) => {
-    e.stopPropagation();
-    const list = useGame.getState().chores?.list || [];
-    const open = list.find((t) => !t.done && (t.id === 'feed_capy' || t.id === 'cuddle_capy'));
-    petCapybara(open?.id || null); // no to-do? a cuddle anyway
-  };
   return (
     <group ref={ref}>
-      <group ref={inner} scale={1.25} onClick={click} onPointerOver={() => { document.body.style.cursor = 'pointer'; }} onPointerOut={() => { document.body.style.cursor = ''; }}>
-        <primitive object={root} />
-      </group>
-      <Burst at={[0, 0.5, 0]} name="heart" startedAt={treatAt} count={6} life={1.4} up={0.45} out={0.14} size={0.07} />
-      {hungry && !treating && <ThoughtBubble emoji="🍎" />}
+      <group ref={inner} scale={1.25}><primitive object={root} /></group>
     </group>
-  );
-}
-
-/** A little thought bubble over the capybara ("I'm hungry"). */
-const bubbleTex = {};
-function ThoughtBubble({ emoji }) {
-  const ref = useRef();
-  const map = useMemo(() => {
-    if (bubbleTex[emoji]) return bubbleTex[emoji];
-    const c = document.createElement('canvas');
-    c.width = c.height = 128;
-    const x = c.getContext('2d');
-    x.fillStyle = '#FFFDF8'; x.strokeStyle = '#D6B4B0'; x.lineWidth = 5;
-    x.beginPath(); x.arc(64, 54, 44, 0, Math.PI * 2); x.fill(); x.stroke();
-    x.beginPath(); x.arc(40, 106, 10, 0, Math.PI * 2); x.fill(); x.stroke();
-    x.beginPath(); x.arc(26, 122, 5, 0, Math.PI * 2); x.fill();
-    x.font = '50px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText(emoji, 64, 58);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return (bubbleTex[emoji] = t);
-  }, [emoji]);
-  useFrame(({ clock }) => { if (ref.current) ref.current.position.y = 0.86 + Math.sin(clock.elapsedTime * 2) * 0.03; });
-  return (
-    <sprite ref={ref} position={[0.12, 0.86, 0]} scale={[0.27, 0.27, 0.27]} raycast={() => null}>
-      <spriteMaterial map={map} transparent depthWrite={false} />
-    </sprite>
   );
 }
 
