@@ -54,22 +54,3 @@ export function verbChoreFor(list, itemId) {
     return !t.done && c?.how === 'verb' && Array.isArray(c.items) && c.items.includes(itemId);
   }) || null;
 }
-
-/** Where a to-do stands: 'done' | 'forgot' | 'soon' | 'ok', and play-seconds left. */
-export function dueState(t, clock, soonSec = CHORE_RULES.soonSec) {
-  if (t.done) return { state: 'done', left: 0 };
-  if (t.forgot) return { state: 'forgot', left: 0 };
-  const left = Math.max(0, Math.ceil((t.due ?? Infinity) - clock));
-  return { state: left <= soonSec ? 'soon' : 'ok', left };
-}
-
-/** To-dos whose time just ran out. */
-export const overdue = (list, clock) => list.filter((t) => !t.done && !t.forgot && t.due != null && clock >= t.due);
-
-/** Every to-do is done or forgotten: time for a break and a new list. */
-export const listFinished = (list) => list.length > 0 && list.every((t) => t.done || t.forgot);
-
-/** Is the capybara sad (a capybara chore was forgotten and still not done)? */
-export const capySad = (list = []) => list.some((t) => t.forgot && !t.done && choreById[t.id]?.forgot?.capy);
-/** Are the plants wilting? */
-export const plantsWilting = (list = []) => list.some((t) => t.forgot && !t.done && choreById[t.id]?.forgot?.wilt);

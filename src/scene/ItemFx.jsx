@@ -14,7 +14,6 @@ import { paintChannel, CHANNEL_GLOW } from './tvShows.js';
 import { useMusic } from '../audio/music.js';
 import { useGame } from '../game/store.js';
 import { choreOpen } from '../game/choreEvents.js';
-import { plantsWilting } from '../game/logic/chores.js';
 import { ITEM_BOUNDS } from '../config/itemBounds.js';
 import { playTv } from '../audio/tv.js';
 import { loopNoise, sfx } from '../audio/engine.js';
@@ -401,10 +400,9 @@ function BoopFx({ def, pulseAt, root }) {
   useFrame(() => {
     if (!root || def.still) return;
     const age = pulseAt ? now() - pulseAt / 1000 : Infinity;
-    const w = root.userData.wilt ?? 1; // a forgotten plant droops (WiltFx)
-    if (age < 0 || age > 0.9) { root.scale.set(1 + (1 - w) * 0.35, w, 1 + (1 - w) * 0.35); return; }
+    if (age < 0 || age > 0.9) { if (root.scale.y !== 1) root.scale.set(1, 1, 1); return; }
     const k = age / 0.9;
-    const s = w * (1 + Math.sin(k * Math.PI * 3) * (def.soft ? 0.06 : 0.16) * (1 - k));
+    const s = 1 + Math.sin(k * Math.PI * 3) * (def.soft ? 0.06 : 0.16) * (1 - k);
     root.scale.set(1 + (1 - s) * 0.5, s, 1 + (1 - s) * 0.5);
   });
   const name = { hearts: 'heart', drops: 'drop', sparkles: 'sparkle' }[def.particle] || 'heart';
@@ -542,13 +540,11 @@ export default function ItemFx({ p, root, castLight }) {
   // to-dos: a shine when one is done here; dirty dishes waiting by the kitchen sink
   const sparkleAt = useProps((s) => s.sparkles?.[p.uid]);
   const dishes = useGame((s) => p.itemId === 'basic_kitchen_sink' && choreOpen(s, 'wash_dishes'));
-  const wilting = useGame((s) => def?.particle === 'drops' && plantsWilting(s.chores?.list));
   const b = ITEM_BOUNDS[p.itemId] || [0.6, 0.6, 0.6, 0, 0];
   const chore = (
     <>
       {sparkleAt && <Burst at={[b[3], Math.min(b[2], 1.4) * 0.85, b[4]]} name="sparkle" startedAt={sparkleAt} count={9} life={1.5} up={0.4} out={Math.max(0.25, b[0] * 0.35)} size={0.09} />}
       {dishes && <DirtyDishes />}
-      {def?.particle === 'drops' && <WiltFx root={root} wilting={wilting} />}
     </>
   );
   if (!def) return <>{sway}{clock}{chore}</>;
@@ -567,17 +563,6 @@ export default function ItemFx({ p, root, castLight }) {
       {chore}
     </>
   );
-}
-
-/** A forgotten plant slowly droops (BoopFx applies it), and perks up once watered. */
-function WiltFx({ root, wilting }) {
-  useFrame((_, dt) => {
-    if (!root) return;
-    const want = wilting ? 0.8 : 1;
-    const w = root.userData.wilt ?? 1;
-    root.userData.wilt = w + (want - w) * Math.min(1, dt * (wilting ? 0.8 : 3));
-  });
-  return null;
 }
 
 /** A little stack of plates and a mug beside the kitchen sink, until the dishes are done. */

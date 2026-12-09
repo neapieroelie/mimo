@@ -24,7 +24,6 @@ import { stepIntoDoor, clearLockedNotice } from './travel.js';
 import { interact, nearestUsable, stopScript, petCapybara } from './interact.js';
 import { Burst } from './ItemFx.jsx';
 import { choreOpen } from '../game/choreEvents.js';
-import { capySad } from '../game/logic/chores.js';
 import { interactionFor } from '../config/interactions.js';
 
 const CLICK_SLOP = 6;
@@ -500,11 +499,9 @@ export function Pet() {
     return () => clearTimeout(id);
   }, [treatAt]);
   const hungry = useGame((s) => choreOpen(s, 'feed_capy'));
-  const sad = useGame((s) => capySad(s.chores?.list)); // a forgotten feed or cuddle
 
   useEffect(() => {
-    const look = treating ? { mood: { happy: 1 }, show: fed ? ['Capy_Apple', 'Capy_Blush'] : ['Capy_Blush'] }
-      : sad ? { mood: { sad: 1 }, show: ['Capy_Tears'] } : {
+    const look = treating ? { mood: { happy: 1 }, show: fed ? ['Capy_Apple', 'Capy_Blush'] : ['Capy_Blush'] } : {
       tidy: { mood: { happy: 1 }, show: ['Capy_Apple', 'Capy_Blush'] },
       lived_in: { mood: { happy: 0.4 }, show: ['Capy_Apple'] },
       messy: { mood: { sad: 0.8 }, show: ['Capy_Sweat'] },
@@ -518,7 +515,7 @@ export function Pet() {
       const match = props.filter((pre) => o.name.startsWith(pre)).sort((x, y) => y.length - x.length)[0];
       if (match) o.visible = look.show.includes(match);
     });
-  }, [root, condition, treating, fed, sad]);
+  }, [root, condition, treating, fed]);
 
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20);
@@ -579,7 +576,7 @@ export function Pet() {
         <primitive object={root} />
       </group>
       <Burst at={[0, 0.5, 0]} name="heart" startedAt={treatAt} count={6} life={1.4} up={0.45} out={0.14} size={0.07} />
-      {!treating && (hungry || sad) && <ThoughtBubble emoji={hungry ? '🍎' : '💔'} />}
+      {hungry && !treating && <ThoughtBubble emoji="🍎" />}
     </group>
   );
 }

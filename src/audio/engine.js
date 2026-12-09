@@ -138,8 +138,6 @@ const SFX = {
   coin(t) { tone(fxBus, { type: 'square', freq: midi(88), t, dur: 0.07, gain: 0.03 }); tone(fxBus, { type: 'square', freq: midi(95), t: t + 0.07, dur: 0.2, gain: 0.03 }); },
   /** a to-do ticked off: a bright little two-note ding */
   tick(t) { tone(fxBus, { type: 'sine', freq: midi(84), t, dur: 0.12, gain: 0.07 }); tone(fxBus, { type: 'sine', freq: midi(91), t: t + 0.09, dur: 0.3, gain: 0.07 }); },
-  /** uh-oh: something was forgotten (two notes going down) */
-  uhoh(t) { tone(fxBus, { type: 'triangle', freq: midi(67), t, dur: 0.16, gain: 0.08 }); tone(fxBus, { type: 'triangle', freq: midi(62), t: t + 0.16, dur: 0.32, gain: 0.08 }); },
   hug(t) { tone(fxBus, { type: 'sine', freq: 520, glide: 700, t, dur: 0.18, gain: 0.07 }); tone(fxBus, { type: 'sine', freq: 780, glide: 1040, t: t + 0.12, dur: 0.2, gain: 0.06 }); },
 };
 

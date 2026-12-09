@@ -78,9 +78,7 @@ export const FAQ = [
     a: [
       'Three little chores at a time, done with things you already have: feed the capybara, make the bed, water the plant, wash the dishes…',
       'Click one and your character goes and does it, or do it yourself: click the capybara to feed it, or select the bed and press **Make the bed**. Chores in another room show its name; clicking one walks you there.',
-      'Each list has a timer (it only runs while you’re playing). When a chore turns **yellow**, it’s almost due.',
-      'Forget one and there are consequences: you lose points, and sometimes worse. No clean dishes means you order takeout (pretend money spent and a pizza box on the floor). A hungry capybara raids your snacks and gets sad. Plants wilt. Mess costs points to tidy up.',
-      'You can still do a forgotten chore late for +1, which also cheers the capybara up and perks the plant back up. Finish all three on time for a bonus.',
+      'Finish all three for a bonus. A new list comes after a short break.',
     ],
   },
   {

@@ -238,7 +238,7 @@ function ClutterLayer() {
   return (
     <group>
       {clutter.filter((c) => c.spot && clutterById[c.assetId]).map((c) => (
-        <Suspense key={c.id} fallback={null}><ClutterPiece c={c} selected={selected.includes(c.id)} /></Suspense> /* new mess loads on its own, without blanking the room */
+        <ClutterPiece key={c.id} c={c} selected={selected.includes(c.id)} />
       ))}
     </group>
   );

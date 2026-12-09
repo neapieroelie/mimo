@@ -12,11 +12,9 @@ export function finishChore(id) {
   const c = choreById[id];
   sfx('tick');
   const ui = useUI.getState();
-  ui.toast(r.late
-    ? `${c.emoji} ${c.label} ✓ · Better late than never · +${CHORE_RULES.latePoints}`
-    : r.allDone
-      ? `${c.emoji} ${c.label} ✓ · All done on time! +${CHORE_RULES.points} and +${CHORE_RULES.allDoneBonus} bonus`
-      : `${c.emoji} ${c.label} ✓ · +${CHORE_RULES.points}`, 3000);
+  ui.toast(r.allDone
+    ? `${c.emoji} ${c.label} ✓ · All done! +${CHORE_RULES.points} and +${CHORE_RULES.allDoneBonus} bonus`
+    : `${c.emoji} ${c.label} ✓ · +${CHORE_RULES.points}`, 3000);
   if (r.levels?.length) ui.queueLevelUps(r.levels);
 }
 
@@ -28,15 +26,3 @@ export function usedItem(itemId, on = true) {
 
 /** Is a to-do waiting to be done (for the hungry capybara, the dirty dishes…)? */
 export const choreOpen = (s, id) => !!s.chores?.list?.some((t) => t.id === id && !t.done);
-
-/** Show what happened when a to-do ran out of time. */
-export function announceForgotten(results) {
-  if (!results?.length) return;
-  const ui = useUI.getState();
-  sfx('uhoh');
-  const r = results[0];
-  const c = choreById[r.id];
-  const bits = [r.points ? `−${r.points} points` : null, r.spend ? `−$${r.spend} spent` : null, r.mess ? 'mess left behind' : null].filter(Boolean).join(' · ');
-  ui.toast(`😟 Forgot: ${c.label.toLowerCase()}. ${r.line}${bits ? ` ${bits}` : ''}`, 5200);
-  return results.some((x) => x.tempt);
-}

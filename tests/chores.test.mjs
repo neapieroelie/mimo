@@ -46,33 +46,3 @@ test('using an item ticks off the matching to-do (toggles only when switched on)
   assert.equal(choreForUse(list, 'set02_fluffy_bed'), null, 'making the bed is its own action');
   assert.equal(verbChoreFor(list, 'set02_fluffy_bed').id, 'make_bed');
 });
-
-import { dueState, overdue, listFinished, capySad, plantsWilting } from '../src/game/logic/chores.js';
-import { CHORE_RULES } from '../src/config/chores.js';
-import { clutterById } from '../src/config/assets.js';
-
-test('every chore has a consequence, and its mess is a real model', () => {
-  for (const c of CHORES) {
-    assert.ok(c.forgot?.line, `${c.id}: needs a forgot line`);
-    if (c.forgot.mess) assert.ok(clutterById[c.forgot.mess], `${c.id}: unknown mess ${c.forgot.mess}`);
-  }
-});
-
-test('to-do timing: ok → soon → forgotten; done and forgotten finish a list', () => {
-  const t = { id: 'make_bed', due: 100 };
-  assert.equal(dueState(t, 10).state, 'ok');
-  assert.equal(dueState(t, 100 - CHORE_RULES.soonSec).state, 'soon');
-  assert.equal(dueState(t, 98).left, 2);
-  assert.deepEqual(overdue([t, { id: 'shower', due: 200 }], 100).map((x) => x.id), ['make_bed']);
-  assert.deepEqual(overdue([{ ...t, done: true }], 150), []);
-  assert.equal(dueState({ ...t, forgot: true }, 150).state, 'forgot');
-  assert.ok(!listFinished([{ done: true }, { forgot: false }]));
-  assert.ok(listFinished([{ done: true }, { forgot: true }]));
-});
-
-test('a forgotten capybara is sad and a forgotten plant wilts, until done late', () => {
-  assert.ok(capySad([{ id: 'feed_capy', forgot: true }]));
-  assert.ok(!capySad([{ id: 'feed_capy', forgot: true, done: true }]));
-  assert.ok(!capySad([{ id: 'make_bed', forgot: true }]));
-  assert.ok(plantsWilting([{ id: 'water_plant', forgot: true }]));
-});
