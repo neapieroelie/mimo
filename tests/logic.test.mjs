@@ -1,7 +1,7 @@
 // Run: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { levelForPoints, levelInfo, levelsGained, pointsForAssessment, cleaningCost, unlockedAt } from '../src/game/logic/progression.js';
+import { levelForPoints, levelInfo, levelsGained, pointsForAssessment, unlockedAt } from '../src/game/logic/progression.js';
 import { resolvePlacement, snapPlacement, seatSpots } from '../src/game/logic/placement.js';
 import { itemObb, extent } from '../src/game/logic/shapes.js';
 import { pickClutter, findClutterSpot, relocateCovered, conditionFor } from '../src/game/logic/clutter.js';
@@ -97,11 +97,6 @@ test('clutter: picks from category pool, avoids furniture, respects caps', () =>
   const moved = relocateCovered(placed, [{ id: 'm', assetId: 'soda_can', spot: { x: 0.5, z: 2.5, rotY: 0 } }], {}, room);
   assert.notDeepEqual(moved[0].spot, { x: 0.5, z: 2.5, rotY: 0 });
   assert.equal(conditionFor(0).id, 'tidy');
-});
-
-test('cleaning cost: discount for whole room', () => {
-  const pieces = [{ assetId: 'soda_can' }, { assetId: 'fast_food_pile' }];
-  assert.ok(cleaningCost(pieces, { all: true }) < cleaningCost(pieces));
 });
 
 test('receipts: privacy scrub and stable fingerprint', () => {

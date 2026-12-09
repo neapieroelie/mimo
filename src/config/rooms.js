@@ -1,7 +1,7 @@
 /**
- * ROOMS CONFIG — the house. One room unlocks per level (see LEVELS[].room in
- * progression.js). Every room is the same 6 × 6 m grid, so furniture rules,
- * clutter and movement work the same everywhere.
+ * ROOMS CONFIG — Mimo is ONE room (the bedroom), as in the original concept
+ * (professor feedback, Dec 2026: a bathroom or kitchen has little to do with
+ * overconsumption). The house code is kept so more rooms could come back later.
  *
  * ⚠️  Placeholder looks: rooms are code-built (no room models yet). Colours come
  *     from the Mimo palette, one pastel per room. See docs/DECISIONS.md.
@@ -21,47 +21,10 @@ export const ROOMS = [
   {
     id: 'bedroom', name: 'Bedroom', level: 1,
     size: [6, 5],
-    // plus the team's bed, desk and plant (STARTING_ROOM in progression.js)
-    basics: [B('nightstand', [1.4, 0.45]), B('wardrobe', [5.5, 0.5])],
+    // Mimo is one room: you start with it empty and decorate it as you unlock furniture.
+    basics: [],
     // the original room colours (Honey Butter planks, Oat Milk walls, Rose Milk trim)
     theme: { floor: 'planks', wall: 'dots', floorColor: '#E4D3A5', floorLine: '#d8c493', backWall: '#F7F2EB', leftWall: '#efe6da', trim: '#D6B4B0', accent: '#D6B4B0' },
-  },
-  {
-    id: 'bathroom', name: 'Bathroom', level: 2,
-    size: [3, 4],
-    basics: [
-      B('shower', [0.5, 0.5]), B('sink', [1.5, 0.5]), W('mirror', 'back', 1.5), B('toilet', [2.4, 0.45]),
-      B('bathtub', [0.5, 3.0], 90), B('bathmat', [1.3, 3.0], 90),
-    ],
-    theme: { floor: 'tiles', wall: 'subway', floorColor: '#F4F4F0', floorLine: '#CFD8DC', backWall: '#E3EAEE', leftWall: '#D7E0E5', trim: '#9AABB5', accent: '#B4C2CB' },
-  },
-  {
-    id: 'living_room', name: 'Living Room', level: 3,
-    size: [7, 5],
-    basics: [
-      B('living_rug', [5.0, 2.6]), B('tv_stand', [5.0, 0.45]), B('sofa', [5.0, 3.65], 180), B('low_table', [5.0, 2.35]),
-      B('armchair', [3.3, 2.5], 75), B('floor_lamp', [6.55, 0.5]),
-    ],
-    theme: { floor: 'parquet', wall: 'panels', floorColor: '#D9BC8C', floorLine: '#C7A673', backWall: '#F4EBD3', leftWall: '#EBDFC1', trim: '#C9B27A', accent: '#E4D3A5' },
-  },
-  {
-    id: 'kitchen', name: 'Kitchen', level: 4,
-    size: [4, 4],
-    basics: [
-      B('fridge', [0.5, 0.49]), B('kitchen_sink', [1.55, 0.51]), B('stove', [2.55, 0.48]),
-      B('counter', [0.5, 2.0], 90), W('kitchen_shelf', 'left', 2.0),
-      B('dining_table', [2.1, 2.35]), B('dining_chair', [1.4, 2.35], 90), B('dining_chair', [2.8, 2.35], 270), B('dining_chair', [2.1, 3.05], 180),
-    ],
-    theme: { floor: 'checker', wall: 'beadboard', floorColor: '#F6F1E7', floorLine: '#C9D1BC', backWall: '#E8ECE0', leftWall: '#DDE3D3', trim: '#96A385', accent: '#B6C1A8' },
-  },
-  {
-    id: 'office', name: 'Office', level: 5,
-    size: [4, 4],
-    basics: [
-      B('bookshelf', [0.5, 0.5]), B('office_desk', [1.95, 0.4]), B('office_chair', [1.95, 0.98], 180), B('bookshelf', [3.5, 0.5]),
-      W('corkboard', 'left', 1.0), B('drawers', [3.55, 2.0], 270),
-    ],
-    theme: { floor: 'planks', plank: 0.14, wall: 'stripes', floorColor: '#BFA287', floorLine: '#A88A70', backWall: '#EEE9F0', leftWall: '#E3DCE6', trim: '#9F92A8', accent: '#C6BCCB' },
   },
 ];
 
@@ -90,19 +53,8 @@ export const START_ROOM = 'bedroom';
  */
 export const HOUSE = {
   // back-left corner of each room, in metres; sizes come from ROOMS[].size
-  plan: {
-    bathroom: [1, 0],
-    bedroom: [4, 0],
-    kitchen: [0, 4],
-    living_room: [4, 5],
-    office: [11, 5],
-  },
-  doors: [
-    { rooms: ['bedroom', 'bathroom'], at: 2.5 },
-    { rooms: ['bedroom', 'living_room'], at: 6.5 },
-    { rooms: ['living_room', 'office'], at: 7.5 },
-    { rooms: ['living_room', 'kitchen'], at: 7.5, open: { from: 5, to: 7 } },
-  ],
+  plan: { bedroom: [0, 0] },
+  doors: [],
 };
 
 export const DOOR = {

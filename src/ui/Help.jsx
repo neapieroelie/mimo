@@ -3,6 +3,7 @@
 import { Fragment } from 'react';
 import { X } from 'lucide-react';
 import { useUI } from './uiStore.js';
+import { useGame } from '../game/store.js';
 import { FAQ, SHORTCUTS, HOW_TO_PLAY, WHAT_IS_MIMO } from '../config/help.js';
 
 /** "**bold** text" → text with <strong> parts. */
@@ -25,6 +26,7 @@ export function HelpPanel() {
           <p className="small muted help-lead">
             {WHAT_IS_MIMO.lead} <button className="link-btn" onClick={openWhat}>What is Mimo?</button>
           </p>
+          <button className="btn btn-block" onClick={() => { close(); useGame.getState().setTutorial('welcome'); }}>Replay the tutorial</button>
           <section className="stack" aria-label="Questions">
             {FAQ.map((f, i) => (
               <details key={f.q} className="faq" open={i === 0}>

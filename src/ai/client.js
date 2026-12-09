@@ -82,7 +82,8 @@ export function profileForAI(profile = {}) {
   const join = (chips = [], text = '') => [...chips, ...(text ? [text] : [])].map((x) => String(x).slice(0, 200));
   return {
     values: join(profile.matters, profile.mattersText),
-    workingOn: join(profile.workingOn, profile.workingText),
+    // goals set in Journal → Goals count as what they're working on
+    workingOn: [...join(profile.workingOn, profile.workingText), ...(profile.goals || []).filter((g) => !g.done).slice(0, 5).map((g) => `Goal: ${String(g.text).slice(0, 140)}`)],
     enough: (profile.enough || '').slice(0, 300),
     notes: (profile.notes || []).slice(0, 25).map(({ date, item, category, said }) => ({ date, item, category, said })),
   };

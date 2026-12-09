@@ -5,12 +5,11 @@ import { useEffect, useState } from 'react';
 import { Lock, Check, Search, X, Shuffle, Sparkles } from 'lucide-react';
 import { useGame, houseWhere } from '../game/store.js';
 import { copiesOwned, copiesLeft } from '../game/logic/ownership.js';
-import { COLLECTIONS, ROOM_OF, BLURBS, ROOMS_FILTER } from '../config/catalogue.js';
+import { COLLECTIONS, BLURBS } from '../config/catalogue.js';
 import { interactionFor } from '../config/interactions.js';
 import { useUI } from './uiStore.js';
 import { FURNITURE, FURNITURE_SETS, CLOTHING } from '../config/assets.js';
 import { LEVELS } from '../config/progression.js';
-import { basicsFor } from '../game/logic/progression.js';
 import { roomById } from '../config/rooms.js';
 import { ROOM } from '../config/room.js';
 import { levelForPoints, unlockedAt, requiredLevel } from '../game/logic/progression.js';
@@ -37,7 +36,6 @@ const TABS = [
 ];
 const ITEM_TABS = TABS.filter((t) => t.test);
 const tabOf = (item) => ITEM_TABS.find((t) => t.test(item))?.id;
-const roomOf = (item) => item.room || ROOM_OF[item.id] || null;
 
 export default function Catalogue() {
   const tabId = useUI((s) => s.catalogueTab);
@@ -48,7 +46,6 @@ export default function Catalogue() {
   const close = () => useUI.getState().closePanel();
   const tab = TABS.find((t) => t.id === tabId) || TABS[0];
   const [query, setQuery] = useState('');
-  const [room, setRoom] = useState('all');
 
   return (
     <div className="book-layer">
@@ -64,7 +61,7 @@ export default function Catalogue() {
             <img src={ICONS.cart} alt="" width="30" height="25" />
             <h2 id="cat-title">catalogue</h2>
             <span className="page-kicker" style={{ fontSize: 14 }}>· {tab.label.toLowerCase()}</span>
-            <p className="xs muted note">Nothing here costs anything. New pieces unlock as you level up, and you have one of each: put something away to use it somewhere else.</p>
+            <p className="xs muted note">Nothing here costs anything. Level up to unlock new pieces. You have one of each.</p>
             {tab.test && (
               <div className="cat-tools">
                 <label className="cat-search">
@@ -72,19 +69,14 @@ export default function Catalogue() {
                   <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find something…" aria-label="Search the catalogue" />
                   {query && <button type="button" onClick={() => setQuery('')} aria-label="Clear search"><X size={14} /></button>}
                 </label>
-                <div className="cat-chips" role="group" aria-label="Room">
-                  {ROOMS_FILTER.map((r) => (
-                    <button key={r.id} className={`cat-chip ${room === r.id ? 'on' : ''}`} aria-pressed={room === r.id} onClick={() => setRoom(r.id)}>{r.name}</button>
-                  ))}
-                </div>
               </div>
             )}
           </div>
         )}
       >
-        {tab.test && <FurnitureTab tab={tab} level={level} unlocked={unlocked} query={query} room={room} />}
+        {tab.test && <FurnitureTab tab={tab} level={level} unlocked={unlocked} query={query} />}
         {tab.id === 'clothing' && <ClothingTab unlocked={unlocked} />}
-        {tab.id === 'collections' && <CollectionsTab level={level} lifetime={lifetime} unlocked={unlocked} onOpen={(id) => { setRoom('all'); setQuery(''); setTab(id); }} />}
+        {tab.id === 'collections' && <CollectionsTab level={level} lifetime={lifetime} unlocked={unlocked} onOpen={(id) => { setQuery(''); setTab(id); }} />}
       </ShopCard>
     </div>
   );
@@ -109,7 +101,7 @@ function useOwnership() {
 
 const place = (item, from = {}) => useUI.getState().startPlacement({ mode: 'new', itemId: item.id, deg: 0, userDeg: 0, pos: [ROOM.cols / 2, ROOM.rows / 2], wall: item.kind === 'wall' ? 'back' : null, along: item.kind === 'wall' ? ROOM.cols / 2 : null, ...from });
 
-function FurnitureTab({ tab, level, unlocked, query, room }) {
+function FurnitureTab({ tab, level, unlocked, query }) {
   const { status } = useOwnership();
   const choose = (item) => {
     const st = status(item);
@@ -118,12 +110,12 @@ function FurnitureTab({ tab, level, unlocked, query, room }) {
     else place(item, { fromRoom: st.roomId, fromUid: st.uid });
   };
   const q = query.trim().toLowerCase();
-  const items = FURNITURE.filter((f) => tab.test(f))
-    .filter((f) => room === 'all' || roomOf(f) === room)
+  // one bedroom: only pieces a level unlocks are in the game
+  const items = FURNITURE.filter((f) => tab.test(f) && requiredLevel(f.id) != null)
     .filter((f) => !q || `${f.name} ${BLURBS[f.id] || ''} ${COLLECTIONS[f.set]?.name || ''}`.toLowerCase().includes(q));
   const surprise = () => {
     const pool = items.filter((f) => unlocked.furniture.has(f.id) && status(f).kind === 'free');
-    if (!pool.length) { useUI.getState().toast('Nothing left to place here: try another tab or room'); return; }
+    if (!pool.length) { useUI.getState().toast('Nothing left to place here: try another tab'); return; }
     const pick = pool[Math.floor(Math.random() * pool.length)];
     useUI.getState().toast(`How about the ${pick.name.toLowerCase()}?`);
     place(pick);
@@ -132,7 +124,7 @@ function FurnitureTab({ tab, level, unlocked, query, room }) {
     .map((id) => ({ id, ...COLLECTIONS[id], items: items.filter((f) => f.set === id) }))
     .filter((g) => g.items.length)
     .map((g) => ({ ...g, items: [...g.items].sort((a, b) => requiredLevel(a.id) - requiredLevel(b.id)) }));
-  if (!groups.length) return <p className="cat-empty">Nothing here{q ? ` for “${query.trim()}”` : ''}{room !== 'all' ? ' in this room' : ''} yet. Try another room or tab.</p>;
+  if (!groups.length) return <p className="cat-empty">Nothing here{q ? ` for “${query.trim()}”` : ''} yet. Try another tab.</p>;
   return (
     <>
       <div className="cat-surprise-row">
@@ -228,7 +220,7 @@ function ClothingTab({ unlocked }) {
 function CollectionsTab({ level, lifetime, unlocked, onOpen }) {
   const { status } = useOwnership();
   const cols = Object.entries(COLLECTIONS).map(([id, c]) => {
-    const items = FURNITURE.filter((f) => f.set === id);
+    const items = FURNITURE.filter((f) => f.set === id && requiredLevel(f.id) != null);
     const open = items.filter((f) => unlocked.furniture.has(f.id)).length;
     const out = items.filter((f) => { const st = status(f); return st.kind !== 'free' || st.out > 0; }).length;
     return { id, ...c, items, open, out };
@@ -256,11 +248,11 @@ function CollectionsTab({ level, lifetime, unlocked, onOpen }) {
 function LevelsTab({ level, lifetime }) {
   return (
     <div className="stack" style={{ gap: 0, maxWidth: 560 }}>
-      <p className="small muted" style={{ margin: '8px 0 12px' }}>What each level unlocks. You have {lifetime} lifetime points.</p>
+      <p className="small muted" style={{ margin: '8px 0 12px' }}>What each level unlocks. You have {lifetime} XP.</p>
       {LEVELS.map((l) => (
         <div key={l.level} className="history-row" style={{ cursor: 'default' }}>
           <span className="xp" style={{ width: 54 }}>Lv {l.level}</span>
-          <span className="grow"><strong>{l.label}</strong><span className="xs muted" style={{ display: 'block' }}>{[l.room && `${roomById[l.room].name}${l.level > 1 ? ' (new room)' : ''}`, (l.unlocks.length + basicsFor(l).length) && `${l.unlocks.length + basicsFor(l).length} furniture`, l.clothing?.length && `${l.clothing.length} clothing`, `${l.threshold} pts`].filter(Boolean).join(' · ')}</span></span>
+          <span className="grow"><strong>{l.label}</strong><span className="xs muted" style={{ display: 'block' }}>{[l.unlocks.length && `${l.unlocks.length} furniture`, l.clothing?.length && `${l.clothing.length} clothing`, `${l.threshold} XP`].filter(Boolean).join(' · ')}</span></span>
           {level >= l.level ? <span className="chip intentional"><Check size={12} /> unlocked</span> : <span className="chip"><Lock size={12} /> {l.threshold - lifetime} to go</span>}
         </div>
       ))}

@@ -10,8 +10,12 @@ import cartUrl from '../../assets/brand/cart.svg';
 import receiptBtnUrl from '../../assets/brand/receipt-button.svg';
 import muteUrl from '../../assets/brand/mute.svg';
 import volumeUrl from '../../assets/brand/volume.svg';
+import tabPlusUrl from '../../assets/brand/tab-plus.svg';
+import xpStarUrl from '../../assets/brand/xp-star.svg';
+import journalUrl from '../../assets/brand/journal.svg';
+import broomUrl from '../../assets/brand/broom.svg';
 
-export const ICONS = { logo: logoUrl, mark: markUrl, barcode: barcodeUrl, triangle: triangleUrl, gear: gearUrl, close: closeUrl, cart: cartUrl, receipt: receiptBtnUrl, mute: muteUrl, volume: volumeUrl };
+export const ICONS = { logo: logoUrl, mark: markUrl, barcode: barcodeUrl, triangle: triangleUrl, gear: gearUrl, close: closeUrl, cart: cartUrl, receipt: receiptBtnUrl, mute: muteUrl, volume: volumeUrl, plus: tabPlusUrl, star: xpStarUrl, journal: journalUrl, broom: broomUrl };
 
 /** Official logo lockup (team file mimo-logo.svg: mark + "mimo" + "mindful moments"). Aspect 321:179. */
 export function Logo({ height = 40, className = '', label = 'mimo, mindful moments' }) {
@@ -89,6 +93,7 @@ function Tabs({ steps, active, reached, onSelect, single = false }) {
         aria-label={`${s.label}${isActive ? ' (current)' : can ? '' : ' (not yet)'}`}
         title={s.label}
       >
+        {s.icon && <span className="tab-icon" aria-hidden>{typeof s.icon === 'string' ? <img src={s.icon} alt="" /> : s.icon}</span>}
         <span className="tab-text">{s.label}</span>
       </button>
     );

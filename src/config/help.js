@@ -8,20 +8,21 @@ export const WHAT_IS_MIMO = {
   lead: 'Mimo (Mindful Moments) is a cozy room game about the things you buy.',
   body: [
     'Every receipt you log becomes a small moment to pause and ask: did I really need this?',
-    'Purchases you made on purpose earn mindful points. Points level you up, open new rooms of your house and unlock furniture to make them yours.',
-    'Impulse buys show up as clutter: shopping bags, takeaway boxes, piles of clothes. Your room gets messy, your capybara gets sad, and tidying up costs points.',
+    'Purchases you made on purpose earn XP. XP levels you up and unlocks furniture for your room.',
+    'Impulse buys show up as clutter: shopping bags, takeaway boxes, piles of clothes. Your room gets messy, your capybara gets sad, and cleaning up costs the XP you’ve earned this level.',
     'It isn’t about never spending. It’s about noticing why you spend, so there’s room for what matters.',
   ],
   tagline: 'make room for what matters',
 };
 
 export const HOW_TO_PLAY = [
-  { title: 'Log a receipt', text: 'Open your **journal** (bottom of the screen) and choose **Log a receipt**. Take a photo, upload one, or type it in. Check the items look right.' },
+  { title: 'Scan a receipt', text: 'Tap **scan receipt** on the right (or press **R**). Take a photo, upload one, type it in, or try the sample. Check the items look right.' },
   { title: 'Say why you bought it', text: 'For each item, write (or say) why you got it. “My shoes were broken” is different from “I was bored”.' },
-  { title: 'See what Mimo thinks', text: 'Each item is **Intentional**, **Excess** or needs a bit more context. Not quite right? Explain more before you apply it.' },
-  { title: 'Grow your home', text: 'Intentional buys give points. Points level you up: every level opens a room and a set of furniture in the **catalogue**.' },
-  { title: 'Keep it tidy', text: 'Excess buys drop clutter in your room. Tap it to tidy it away with your points, or leave it and live with the mess.' },
-  { title: 'Make it yours', text: 'Place, move and turn furniture, dress your character, and walk around your house with your capybara.' },
+  { title: 'Get feedback', text: 'Mimo says if each item was **Intentional** or **Unintentional**. Not quite right? Explain more before you apply it.' },
+  { title: 'Earn XP', text: 'Intentional buys earn XP. Watch the bar at the top left: fill it to level up and unlock furniture in the **catalogue**.' },
+  { title: 'Clean up', text: 'Unintentional buys make a mess. Tap the **broom** to clean it: it costs the XP you’ve earned this level, but you never drop a level.' },
+  { title: 'Earn more', text: 'In your **journal**, write a page (+10 XP, once a day) or set a goal (+10 XP, up to 3 a day).' },
+  { title: 'Decorate', text: 'Place, move and turn furniture, dress your character, and hang out with your capybara.' },
 ];
 
 /** The FAQ in the "?" panel. Each answer is a list of short lines. */
@@ -33,10 +34,10 @@ export const FAQ = [
   {
     q: 'Where do I write in my journal?',
     a: [
-      'Tap **journal** at the bottom of the screen (or press **J**). It opens on the **Contents** page.',
-      '**Write a page** for free writing: pick a mood, use one of the prompts if you like, then **Save page**. You can also speak instead of typing.',
-      '**My pages** keeps everything you wrote: read, edit or delete a page. **Past receipts** has your receipts and reflections.',
-      'The coloured tabs on the edge of the notebook jump between sections. A receipt you’re halfway through waits for you.',
+      'Tap **journal** on the right (or press **J**). Receipts have their own button: **scan receipt**.',
+      'In the journal, **Record Journal** is free writing: pick a mood, use a prompt if you like, then save. You can also speak instead of typing.',
+      'The tabs on the edge: **+** new entry, **receipt** past receipts (date, purchase type, XP), **star** level & XP, **notebook** your pages, **target** goals.',
+      'A receipt you’re halfway through waits for you.',
     ],
   },
   {
@@ -44,7 +45,6 @@ export const FAQ = [
     a: [
       '**Tap or click the floor** to walk there. Your character finds a way around the furniture.',
       'On a keyboard: **WASD** or the **arrow keys** to walk, **Space** to jump.',
-      'Walk into a **door** (or tap it) to go to the next room. The **house map** at the top left takes you to any open room.',
     ],
   },
   {
@@ -62,7 +62,7 @@ export const FAQ = [
     a: [
       'Walk up to something and press **E**, or tap the little bubble that shows up above it.',
       'Or select it and press the pink button in its bar. In the eyes view, just click it.',
-      'Bounce on the bed, sit on the sofa, watch TV, play a record, switch lamps off, run the bath…',
+      'Bounce on the bed, sit in the armchair, play a record, switch lamps off…',
     ],
   },
   {
@@ -117,6 +117,7 @@ export const SHORTCUTS = [
     [['Esc'], 'Cancel / close'],
   ] },
   { group: 'Menus', keys: [
+    [['R'], 'Scan a receipt (when nothing is selected)'],
     [['J'], 'Journal'],
     [['C'], 'Catalogue'],
     [['?'], 'This help'],

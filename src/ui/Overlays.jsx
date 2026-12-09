@@ -125,7 +125,7 @@ export function PrototypePanel() {
             <h3>Testing tools</h3>
             <p className="xs muted">These change the save on this device only and aren’t part of the game.</p>
             <div className="row wrap">
-              <button className="btn btn-sm" onClick={() => g.devAddPoints(20)}><Plus size={14} /> 20 points</button>
+              <button className="btn btn-sm" onClick={() => g.devAddPoints(20)}><Plus size={14} /> 20 XP</button>
               <button className="btn btn-sm" onClick={() => g.devAddPoints(LEVELS.at(-1).threshold)}><Plus size={14} /> Max level</button>
               <button className="btn btn-sm" onClick={() => g.devAddClutter(3, 'clothing')}><Package size={14} /> Clothing mess</button>
               <button className="btn btn-sm" onClick={() => g.devAddClutter(3, 'food')}><Package size={14} /> Food mess</button>
@@ -135,7 +135,7 @@ export function PrototypePanel() {
             {confirmReset && (
               <div className="notice warn small" role="alertdialog">
                 <div className="stack" style={{ gap: 8 }}>
-                  <span>Reset the prototype? This clears points, purchases, clutter and room layout on this device and can’t be undone.</span>
+                  <span>Reset the prototype? This clears XP, purchases, clutter and room layout on this device and can’t be undone.</span>
                   <div className="row">
                     <button className="btn btn-sm btn-ghost" onClick={() => setConfirmReset(false)}>Cancel</button>
                     <button className="btn btn-sm btn-rose" onClick={reset}>Reset everything</button>
@@ -146,8 +146,8 @@ export function PrototypePanel() {
           </section>
           <section className="stack small muted">
             <h3 style={{ color: 'var(--text)' }}>Save data</h3>
-            <span>Stored in this browser (localStorage key <code>{SAVE_KEY}</code>): level, points, purchases (no images), room layout, clutter, outfit.</span>
-            <span>Lifetime points {g.lifetimePoints} · available {g.availablePoints} · {g.purchases.length} purchases · {g.placed.length} placed · {g.clutter.length} clutter</span>
+            <span>Stored in this browser (localStorage key <code>{SAVE_KEY}</code>): level, XP, purchases (no images), room layout, clutter, outfit.</span>
+            <span>XP {g.lifetimePoints} · {g.purchases.length} purchases · {g.placed.length} placed · {g.clutter.length} clutter</span>
           </section>
         </div>
       </aside>

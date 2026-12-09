@@ -41,13 +41,19 @@ export const useUI = create((set, get) => ({
 
   select: (selectedUid) => set({ selectedUid, tidyOpen: false, selectedClutter: [] }),
 
-  toggleClutter: (id) => set((s) => ({
-    tidyOpen: true,
-    selectedUid: null,
-    selectedClutter: s.selectedClutter.includes(id) ? s.selectedClutter.filter((x) => x !== id) : [...s.selectedClutter, id],
-  })),
-  openTidy: (ids = []) => set({ tidyOpen: true, selectedClutter: ids, selectedUid: null, panel: null }),
-  closeTidy: () => set({ tidyOpen: false, selectedClutter: [] }),
+  /** "Your Room is Dirty!": clean the room with your current level's XP. Clicking mess opens it too. */
+  dirtyOpen: false,
+  openDirty: () => set({ dirtyOpen: true, selectedUid: null, panel: null }),
+  closeDirty: () => set({ dirtyOpen: false }),
+  toggleClutter: () => set({ dirtyOpen: true, selectedUid: null }),
+  openTidy: () => set({ dirtyOpen: true, selectedUid: null, panel: null }),
+  closeTidy: () => set({ dirtyOpen: false }),
+  /** Open the journal on a page: 'home' = scan / upload a receipt, 'contents' = the journal's first page. */
+  openJournalAt: (view) => set((s) => {
+    const inProgress = s.journal.receipt && !s.journal.result;
+    const v = view === 'home' && inProgress ? (s.journal.flowView || s.journal.view) : view;
+    return { panel: 'journal', selectedUid: null, journal: view === 'home' && s.journal.result ? { view: 'home' } : { ...s.journal, view: v } };
+  }),
 
   queueLevelUps: (levels) => set((s) => ({ levelUps: [...s.levelUps, ...levels] })),
   shiftLevelUp: () => set((s) => ({ levelUps: s.levelUps.slice(1) })),

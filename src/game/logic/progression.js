@@ -1,7 +1,6 @@
 // Pure progression rules. No React, no storage — easy to test and tune.
 import { ROOMS } from '../../config/rooms.js';
-import { LEVELS, POINTS, CLEANING } from '../../config/progression.js';
-import { clutterById } from '../../config/assets.js';
+import { LEVELS, POINTS } from '../../config/progression.js';
 
 export function levelForPoints(lifetimePoints, levels = LEVELS) {
   let current = levels[0];
@@ -69,11 +68,3 @@ export function pointsForAssessment(verdicts, { reflected = true } = {}, points 
   return { base, bonus, total: base + bonus, intentional, excess, noticed: excess * points.perExcessItem };
 }
 
-export function cleaningCost(clutterInstances, { all = false } = {}, cleaning = CLEANING) {
-  const raw = clutterInstances.reduce((sum, c) => {
-    const size = clutterById[c.assetId]?.size || 'small';
-    return sum + (cleaning.costBySize[size] ?? cleaning.costBySize.small);
-  }, 0);
-  if (!all || clutterInstances.length < 2) return raw;
-  return Math.max(1, Math.round(raw * (1 - cleaning.cleanAllDiscount)));
-}

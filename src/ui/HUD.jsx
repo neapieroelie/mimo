@@ -5,14 +5,12 @@ import { Logo, ICONS } from './brand/Brand.jsx';
 import { useGame } from '../game/store.js';
 import { useUI } from './uiStore.js';
 import { useMusic } from '../audio/music.js';
-import { levelInfo, cleaningCost } from '../game/logic/progression.js';
+import { levelInfo } from '../game/logic/progression.js';
 import { conditionFor } from '../game/logic/clutter.js';
 import { resolvePlacement, worldOf, TURN_STEP, TURN_BIG } from '../game/logic/placement.js';
 import { furnitureById } from '../config/assets.js';
 import { levelForPoints } from '../game/logic/progression.js';
-import { roomById, ROOMS, HOUSE } from '../config/rooms.js';
-import { houseRect, sharedWall } from '../game/logic/rooms.js';
-import { headTo } from '../scene/travel.js';
+import { roomById } from '../config/rooms.js';
 import { doorwaysFor } from '../game/logic/rooms.js';
 import { interact, useProps, isOn } from '../scene/interact.js';
 import { rotateItem, startMove, putAway } from './furnitureActions.js';
@@ -20,7 +18,6 @@ import { interactionFor, actionLabel } from '../config/interactions.js';
 
 export default function HUD() {
   const lifetime = useGame((s) => s.lifetimePoints);
-  const available = useGame((s) => s.availablePoints);
   const clutter = useGame((s) => s.clutter);
   const ui = useUI();
   const info = levelInfo(lifetime);
@@ -33,14 +30,14 @@ export default function HUD() {
     ui.toast(`The house was rearranged, so ${doorwayNotice} ${doorwayNotice === 1 ? 'item was' : 'items were'} put away. ${doorwayNotice === 1 ? 'It’s' : 'They’re'} still in your Catalogue.`, 6000);
     useGame.getState().clearDoorwayNotice();
   }, [doorwayNotice, ui.menu]); // eslint-disable-line react-hooks/exhaustive-deps
-  const busy = ui.placement || ui.selectedUid || ui.tidyOpen || ui.menu;
+  const busy = ui.placement || ui.selectedUid || ui.dirtyOpen || ui.menu;
 
   // Esc with nothing open pauses (looked at before other Esc handlers close things)
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
       const u = useUI.getState();
-      const busyNow = u.menu || u.panel || u.placement || u.selectedUid || u.tidyOpen || u.view === 'eyes' || u.levelUps.length || document.fullscreenElement;
+      const busyNow = u.menu || u.panel || u.placement || u.selectedUid || u.dirtyOpen || u.view === 'eyes' || u.levelUps.length || document.fullscreenElement;
       if (!busyNow) setTimeout(() => { const v = useUI.getState(); if (!v.menu && !v.panel) v.openMenu('settings'); }, 0);
     };
     window.addEventListener('keydown', onKey, true);
@@ -49,14 +46,15 @@ export default function HUD() {
 
   // menu shortcuts: J journal, C catalogue, ? help (press again to close)
   useEffect(() => {
-    const PANELS = { j: 'journal', c: 'catalogue', '?': 'help' };
+    const PANELS = { j: 'journal', c: 'catalogue', '?': 'help', r: 'scan' };
     const onKey = (e) => {
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       const panel = PANELS[e.key.toLowerCase()];
       const u = useUI.getState();
       if (!panel || u.menu || u.placement || u.view === 'eyes' || u.levelUps.length) return;
       e.preventDefault();
-      if (u.panel === panel) u.closePanel(); else if (!u.panel || panel === 'help') u.openPanel(panel);
+      if (panel === 'scan') { if (!u.panel && !u.selectedUid) u.openJournalAt('home'); return; }
+      if (u.panel === panel) u.closePanel(); else if (!u.panel || panel === 'help') { if (panel === 'journal') u.openJournalAt('contents'); else u.openPanel(panel); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -67,25 +65,14 @@ export default function HUD() {
   return (
     <div className="hud">
       <div className="hud-top">
-        <div className="hud-brand">
-        <Logo height={76} className="hud-logo" />
-        <div className="level-card" aria-label={`Level ${info.level}`}>
-          <div className="level-badge" title="Your level"><div><small>Lvl</small><span className="xp">{info.level}</span></div></div>
-          <div className="level-meta">
-            <div className="level-row">
-              <span className="points-chip xp" title="Mindful points you can use to tidy up">
-                <Leaf size={16} aria-hidden /> {available} <span className="sr-only">points available</span>
-              </span>
-            </div>
-            <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(info.progress * 100)} aria-label="Progress to next level">
-              <span style={{ width: `${info.progress * 100}%` }} />
-            </div>
-            <div className="level-row xs muted">
-              <span>{info.isMax ? 'Whole house unlocked' : `${info.toNext} pts to level ${info.level + 1}`}</span>
-              <span className="level-total">{lifetime} total</span>
-            </div>
-          </div>
-        </div>
+        <div className="hud-left">
+          <XpBar info={info} />
+          <button className={`broom-hud ${clutter.length ? 'dirty' : ''}`} data-tut="broom" onClick={() => ui.openDirty()}
+            aria-label={clutter.length ? `Clean your room (${clutter.length} mess)` : 'Clean your room'} title={clutter.length ? 'Clean your room' : 'Your room is clean'}>
+            <img src={ICONS.broom} alt="" />
+            {clutter.length > 0 && <span className="broom-dot" aria-hidden>{clutter.length}</span>}
+          </button>
+          {clutter.length > 0 && <span className="mess-chip">{condition.label}</span>}
         </div>
         <div className="hud-right">
           <ModeChip />
@@ -100,28 +87,21 @@ export default function HUD() {
       {!ui.menu && !ui.panel && (
         <button className="help-hud" onClick={() => ui.openPanel('help')} aria-label="Help: how to play and keyboard shortcuts" title="Help (?)">?</button>
       )}
-      <HouseMap />
-      <div className="room-state">
-        <span className="room-dot" style={{ background: room.theme.accent }} aria-hidden />
-        <strong>{room.name}</strong>{clutter.length > 0 && <> · {condition.label}</>}
-      </div>
 
       {!busy && !ui.panel && (
         <>
-          <nav className="hud-bottom" aria-label="Main">
-            <button className="receipt-hud" onClick={() => ui.openPanel('journal')} aria-label="Journal: log receipts and write pages" title="Journal (J)">
-              <img src={ICONS.receipt} alt="" /><span>journal</span>
+          {/* Angel's Frame 1: catalogue, scan a receipt and the journal, each its own button */}
+          <nav className="hud-side" aria-label="Main">
+            <button className="side-btn" data-tut="catalogue" onClick={() => ui.openPanel('catalogue')} aria-label="Catalogue: decorate your room" title="Catalogue (C)">
+              <span className="side-art cart"><img src={ICONS.cart} alt="" /></span><span>catalogue</span>
             </button>
-            <button className="cart-hud" onClick={() => ui.openPanel('catalogue')} aria-label="Catalogue" title="Catalogue">
-              <span className="disc"><img src={ICONS.cart} alt="" /></span><span>catalogue</span>
+            <button className="side-btn" data-tut="scan" onClick={() => ui.openJournalAt('home')} aria-label="Scan a receipt" title="Scan a receipt (R)">
+              <span className="side-art receipt"><img src={ICONS.receipt} alt="" /></span><span>scan receipt</span>
+            </button>
+            <button className="side-btn" data-tut="journal" onClick={() => ui.openJournalAt('contents')} aria-label="Journal: your entries, level and goals" title="Journal (J)">
+              <span className="side-art journal"><img src={ICONS.journal} alt="" /></span><span>journal</span>
             </button>
           </nav>
-          {clutter.length > 0 && (
-            <button className="context-pill" onClick={() => ui.openTidy([])}>
-              <span className="dot"><Sparkles size={18} aria-hidden /></span>
-              Tidy up · {clutter.length} {clutter.length === 1 ? 'thing' : 'things'}
-            </button>
-          )}
           <button className="proto-chip" onClick={() => ui.openPanel('prototype')}>Prototype</button>
           <div className="move-controls">
             <button className="jump-hud eyes-hud" onClick={() => ui.enterEyes()} aria-label="Eyes view: see the room through your character" title="Eyes view (V)">
@@ -136,7 +116,7 @@ export default function HUD() {
 
       {ui.placement && <PlacementBar />}
       {ui.selectedUid && !ui.placement && <SelectionBar />}
-      {ui.tidyOpen && !ui.placement && <TidyBar />}
+      {ui.dirtyOpen && <DirtyRoom />}
     </div>
   );
 }
@@ -205,54 +185,6 @@ function Joystick() {
 
 /* ── House map: the floor plan, where you are, what's locked ── */
 const SHORT = { bathroom: 'Bath', bedroom: 'Bed', living_room: 'Living', kitchen: 'Kitchen', office: 'Office' };
-
-function HouseMap() {
-  const currentRoom = useGame((s) => s.currentRoom);
-  const level = useGame((s) => levelForPoints(s.lifetimePoints));
-  const k = 11; // px per metre
-  const pad = 3;
-  const rects = Object.fromEntries(ROOMS.map((r) => [r.id, houseRect(r.id)]));
-  const W = Math.max(...Object.values(rects).map((r) => r.x1)) * k + pad * 2;
-  const H = Math.max(...Object.values(rects).map((r) => r.z1)) * k + pad * 2;
-  const X = (v) => pad + v * k;
-  return (
-    <nav className="house-map" aria-label="House map">
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
-        {ROOMS.map((r) => {
-          const R = rects[r.id];
-          const open = r.level <= level;
-          const here = r.id === currentRoom;
-          const [x, y, w, h] = [X(R.x0), X(R.z0), (R.x1 - R.x0) * k, (R.z1 - R.z0) * k];
-          return (
-            <g key={r.id} className={`hm-room ${open ? 'open' : 'locked'} ${here ? 'here' : ''}`} onClick={() => headTo(r.id)}
-              role="button" tabIndex={0} aria-label={`${r.name}${here ? ' (you are here)' : open ? '' : ` (opens at level ${r.level})`}`}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); headTo(r.id); } }}>
-              <title>{open ? r.name : `${r.name}: opens at level ${r.level}`}</title>
-              <rect x={x + 1} y={y + 1} width={w - 2} height={h - 2} rx={4} fill={open ? r.theme.accent : '#E9E3DA'} />
-              <text x={x + w / 2} y={y + h / 2 + (here ? -3 : 1)} textAnchor="middle" dominantBaseline="middle">{open ? (SHORT[r.id] || r.name) : `Lv ${r.level}`}</text>
-              {here && <circle cx={x + w / 2} cy={y + h / 2 + 9} r={3.2} className="hm-you" />}
-            </g>
-          );
-        })}
-        {HOUSE.doors.map(({ rooms: [a, b], at, open }) => {
-          const sw = sharedWall(a, b);
-          const R = rects[a];
-          const vertical = sw.axis === 'z';
-          const line = vertical ? (sw.wall === 'right' ? R.x1 : R.x0) : (sw.wall === 'front' ? R.z1 : R.z0);
-          // open plan: the whole bar is a dashed opening; doors are little gaps
-          if (open) {
-            return vertical
-              ? <line key={a + b} x1={X(line)} x2={X(line)} y1={X(open.from)} y2={X(at + 0.5)} className="hm-open" />
-              : <line key={a + b} y1={X(line)} y2={X(line)} x1={X(open.from)} x2={X(at + 0.5)} className="hm-open" />;
-          }
-          return vertical
-            ? <rect key={a + b} x={X(line) - 2.5} y={X(at) - 5} width={5} height={10} rx={1.5} className="hm-door" />
-            : <rect key={a + b} x={X(at) - 5} y={X(line) - 2.5} width={10} height={5} rx={1.5} className="hm-door" />;
-        })}
-      </svg>
-    </nav>
-  );
-}
 
 function ModeChip() {
   const status = useUI((s) => s.aiStatus);
@@ -330,7 +262,7 @@ function PlacementBar() {
       )}
       <span className="toolbar-sep" />
       <button className="btn btn-sm btn-ghost" onClick={cancel}><X size={16} /> Cancel</button>
-      <button className="btn btn-sm btn-primary" onClick={confirm} disabled={!result.valid}><Check size={16} /> Place</button>
+      <button className="btn btn-sm btn-primary" data-tut="place-confirm" onClick={confirm} disabled={!result.valid}><Check size={16} /> Place</button>
     </div>
   );
 }
@@ -384,71 +316,66 @@ function SelectionBar() {
   );
 }
 
-function TidyBar() {
+/** Top-left XP bar (Figma "XP Bar" 252:1152): the level in a star, a bar that fills, the numbers on it. */
+function XpBar({ info }) {
+  return (
+    <div className="xpbar" data-tut="xp" role="group" aria-label={`Level ${info.level}: ${info.isMax ? 'max level' : `${info.pointsIntoLevel} of ${info.pointsForLevel} XP`}`}>
+      <span className="xpbar-badge" aria-hidden><img src={ICONS.star} alt="" /><b>{info.level}</b></span>
+      <span className="xpbar-track" role="progressbar" aria-valuemin={0} aria-valuemax={info.pointsForLevel || 1} aria-valuenow={info.pointsIntoLevel}>
+        <span className="xpbar-fill" style={{ width: `${Math.max(info.progress > 0 ? 6 : 0, info.progress * 100)}%` }} />
+        <span className="xpbar-text">
+          <b>Level {info.level}</b>
+          <span>{info.isMax ? 'Max level' : `${info.pointsIntoLevel} / ${info.pointsForLevel} XP`}</span>
+        </span>
+      </span>
+    </div>
+  );
+}
+
+/** "Your Room is Dirty!" (Figma 252:1082): clean it with the XP from your current level. */
+function DirtyRoom() {
   const clutter = useGame((s) => s.clutter);
-  const available = useGame((s) => s.availablePoints);
-  const selected = useUI((s) => s.selectedClutter).filter((id) => clutter.some((c) => c.id === id));
-  const [confirming, setConfirming] = useState(null); // { ids, cost, label }
-  const pieces = clutter.filter((c) => selected.includes(c.id));
-  const costSelected = cleaningCost(pieces, { all: pieces.length === clutter.length });
-  const costAll = cleaningCost(clutter, { all: true });
-  const short = (cost) => cost > available;
-
-  const doClean = () => {
-    const r = useGame.getState().cleanClutter(confirming.ids);
-    if (r.ok) {
-      useUI.getState().toast(`${confirming.label} · −${r.cost} points`);
-      useUI.getState().closeTidy();
-    } else {
-      setConfirming(null);
-    }
+  const lifetime = useGame((s) => s.lifetimePoints);
+  const info = levelInfo(lifetime);
+  const close = () => useUI.getState().closeDirty();
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+  const clean = () => {
+    const r = useGame.getState().cleanRoom();
+    if (r.ok) useUI.getState().toast(r.cost ? `Room cleaned ✨ · −${r.cost} XP. Level ${info.level} starts over.` : 'Room cleaned ✨');
+    close();
   };
-
-  if (confirming) {
+  if (!clutter.length) {
     return (
-      <div className="toolbar" role="alertdialog" aria-label="Confirm tidy up" style={{ borderRadius: 24, flexDirection: 'column', alignItems: 'stretch', padding: 18, gap: 12, width: 400 }}>
-        <h3>Tidy {confirming.ids.length === 1 ? 'this up' : `${confirming.ids.length} things`}?</h3>
-        <div className="row between small"><span>Cost</span><strong>{confirming.cost} points</strong></div>
-        <div className="row between small"><span>You’ll have left</span><strong>{available - confirming.cost} points</strong></div>
-        <p className="xs muted">Your level and everything you’ve unlocked stay the same.</p>
-        <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <button className="btn btn-sm btn-ghost" onClick={() => setConfirming(null)}>Cancel</button>
-          <button className="btn btn-sm btn-sage" onClick={doClean}><Sparkles size={16} /> Tidy up</button>
+      <div className="dirty-layer" onClick={close}>
+        <div className="dirty-card" role="dialog" aria-modal="true" aria-labelledby="dirty-title" onClick={(e) => e.stopPropagation()}>
+          <button className="dirty-x" onClick={close} aria-label="Close"><X size={20} /></button>
+          <h2 id="dirty-title">Your room is clean ✨</h2>
+          <p>Nothing to tidy. Unintentional purchases make a mess; intentional ones keep your room cozy.</p>
+          <button className="btn btn-primary" onClick={close}>Nice</button>
         </div>
       </div>
     );
   }
-
-  const needed = selected.length ? costSelected : costAll;
   return (
-    <div className="toolbar" role="dialog" aria-label="Tidy up" style={{ borderRadius: 24, flexDirection: 'column', alignItems: 'stretch', padding: 16, gap: 12, width: 420 }}>
-      <div className="row between">
-        <h3>Tidy up</h3>
-        <button className="icon-btn ghost" onClick={() => useUI.getState().closeTidy()} aria-label="Close"><X size={18} /></button>
-      </div>
-      <p className="small muted">
-        {selected.length
-          ? `${selected.length} selected. Tap more clutter in the room to add it.`
-          : 'Tap clutter in the room to pick what to tidy, or tidy everything at once.'}
-      </p>
-      <div className="row between small"><span>Points available</span><strong>{available}</strong></div>
-      {short(needed) && (
-        <div className="notice warn small">
-          <span>
-            You need {needed - available} more points. Each purchase you log and reflect on in your Journal can earn points,
-            so your room can always recover.
-          </span>
+    <div className="dirty-layer" onClick={close}>
+      <div className="dirty-card" role="dialog" aria-modal="true" aria-labelledby="dirty-title" onClick={(e) => e.stopPropagation()}>
+        <button className="dirty-x" onClick={close} aria-label="Close"><X size={20} /></button>
+        <h2 id="dirty-title">Your Room is Dirty!</h2>
+        <p>Uh oh, your unintentional spending has created a bit of a mess in your room!</p>
+        <p>That’s okay! Spend your XP to clean your room. You’ll start your current level over again.</p>
+        <div className="dirty-cost">
+          <span>Cost</span>
+          <b>{info.pointsIntoLevel ? `−${info.pointsIntoLevel} XP` : 'Free'}</b>
+          <span className="xs muted">You stay level {info.level}.</span>
         </div>
-      )}
-      <div className="row" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-        {selected.length > 0 && selected.length < clutter.length && (
-          <button className="btn btn-sm btn-rose" disabled={short(costSelected)} onClick={() => setConfirming({ ids: selected, cost: costSelected, label: 'Tidied' })}>
-            Tidy selected · {costSelected} pts
-          </button>
-        )}
-        <button className="btn btn-sm btn-sage" disabled={short(costAll)} onClick={() => setConfirming({ ids: clutter.map((c) => c.id), cost: costAll, label: 'Room tidied' })}>
-          Tidy whole room · {costAll} pts
-        </button>
+        <div className="dirty-actions">
+          <button className="btn btn-ghost" onClick={close}>Not now</button>
+          <button className="btn btn-primary" onClick={clean}><img src={ICONS.broom} alt="" className="btn-broom" /> Clean my room</button>
+        </div>
       </div>
     </div>
   );

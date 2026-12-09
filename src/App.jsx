@@ -9,6 +9,7 @@ import Journal from './ui/journal/Journal.jsx';
 import Catalogue from './ui/Catalogue.jsx';
 import { LevelUp, Toasts, PrototypePanel, RoomFade } from './ui/Overlays.jsx';
 import Menus from './ui/Menus.jsx';
+import Tutorial from './ui/Tutorial.jsx';
 import { useUI } from './ui/uiStore.js';
 import { useGame } from './game/store.js';
 import { Logo } from './ui/brand/Brand.jsx';
@@ -52,6 +53,7 @@ export default function App() {
       {!panel && <NowPlaying />}
       <SpotifyDock />
       <Menus />
+      <Tutorial />
       <LevelUp />
       <Toasts />
       <Boot />

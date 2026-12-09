@@ -1,9 +1,8 @@
 # Mimo · Mindful Moments — playable prototype
 
 A cozy, browser-based 3D room that grows with your real-life purchasing habits.
-Log a purchase in the **Journal**, explain why you bought it, get gentle AI
-feedback, earn points (or some clutter), level up, and decorate your room from
-the **Catalogue**.
+Scan a receipt, explain why you bought it, get gentle AI feedback, earn XP
+(or some mess), level up, and decorate your one room from the **Catalogue**.
 
 Built with **React Three Fiber** (Three.js), **Vite**, **Zustand** and a tiny
 **Express** proxy for the AI. All 3D models are the team’s own (Ava & Yoon).
@@ -29,56 +28,31 @@ npm run dev:all        # game on http://localhost:5173  +  AI proxy on :8787
 
 ## 2. Test the whole loop (≈3 minutes)
 
-1. The room loads behind Angel’s receipt-style start menu. **START GAME** drops you into it (bed, desk, plant, character and capybara).
-2. **journal** (bottom, or **J**) opens the Journal notebook on its **Contents** page. The coloured tabs are its
-   sections: Contents · **Log a receipt** · **Write a page** (free writing with a mood and optional prompts, typed
-   or spoken) · **My pages** (read, edit, delete) · **Past receipts**. Pages are saved with your game (and in your
-   cloud save) and are never sent to the AI. In **Log a receipt**, Use **Upload photo** (any image), the round **scan** button, or **Enter manually**. The coloured tabs on the notebook’s edge are the steps.
-   In demo mode the photo isn’t read: you get sample receipt data, clearly marked.
-3. **Check the details**: edit names, prices or categories, delete items, add items. Then **Looks right**.
-4. **Why did you buy it?** Type a reason, or tap the mic and speak (Chrome, Edge or Safari).
-   Try the brief’s examples: *“I needed to replace my old shoes because they were broken.”* or
-   *“I bought this because I was stressed.”*
-5. **Mimo’s thoughts**: each item is *Intentional*, *Excess spending* or *Needs a bit more context*
-   (answer the follow-up question). Use **Not quite right? Explain more** to correct it before anything happens.
-6. **Apply to my room**: points go up; excess items drop matching clutter (clothes piles for clothing,
-   takeaway for food, boxes for electronics…).
-7. Reach 40 points → **Level 2** celebration → **Catalogue** → place the Bean Couch. Placing snaps to a
-   **25 cm grid** and pulls things **flush against a wall** when they’re close. Turn with the rotate button or
-   **R** (45°), and **Q / E** (15°): any angle works. The tile under the ghost is the item’s real footprint
-   (red = can’t go there, with the reason in the toolbar).
-8. **Furniture, Sims-style**: **drag** a piece to move it (let go to put it down; a spot that doesn't work sends it
-   back). **Click** to select, **click again** (or **R**, or right-click) to turn it 45°. Selected: **M** picks it up,
-   **Delete** puts it away, **Enter / Esc** done. On touch screens, tap to select first, then drag.
-   The bar still has **Move / Rotate 45° / Put away**.
-   **You own one of each piece** (a room's basics can come in sets: three dining chairs, two bookshelves).
-   In the catalogue, a piece that's already out says **In this room** (tap to find it) or **In the Kitchen**
-   (tap to bring it over: it leaves that room). Put a piece away to get it back in the catalogue. **Chairs tuck into tables and desks**: bring one close and
-   it snaps into a seat spot facing the table. Small decor sits anywhere on a table, shelf or desk top
-   and rides along when you move the table. The Wavy Frame hangs on either wall.
-9. **Tidy up**: tap clutter to select it or tidy the whole room; confirm the point cost.
-10. **Catalogue → Clothing** to dress the character. Reload the page: everything is saved.
-11. **Walk and jump.** Tap or click the floor to walk there (the character paths around furniture).
-    On a keyboard: **WASD** or the **arrow keys** walk relative to the camera, and **Space** jumps.
-    The round **jump** button (bottom right) works on touch screens. The capybara follows you.
-    Movement pauses while a panel, menu or placement is open.
-12. **Eyes view.** Press **V** (or the round **eyes** button) to see the room through your character’s eyes,
-    full screen. Drag to look around; **WASD** walks where you’re looking, **← →** turn, **Space** jumps,
-    and tapping the floor still walks there. On phones a joystick appears bottom left.
-    **V**, **Esc** or the ✕ button takes you back to the room view.
-13. **Rooms.** Every level opens a room: bedroom (1), bathroom (2), living room (3), kitchen (4), office (5).
-    The rooms form a house (like *Unpacking*): bathroom | bedroom on top, kitchen | living room | office below.
-    Only neighbours connect, one door each: bedroom ↔ bathroom, bedroom ↔ living room, living room ↔ kitchen,
-    living room ↔ office. Doors on the back and left walls are full doors; the front and right walls are cut
-    away (low walls) and their doors show as gaps with a sign. Tap a door (or walk into it) to go through.
-    Locked doors are greyed and say which level opens them. The **house map** (top left) shows the plan and
-    where you are; click a room to walk there (through other rooms if needed).
-    Each room opens **furnished with its basics** (bathroom: shower, sink + mirror, toilet, bathtub, bath mat;
-    kitchen: fridge, counters, sink, stove, jar shelf, table + chairs; living room: TV, sofa, armchair, rug,
-    low table, lamp; office: desk, chair, bookshelves, drawers, corkboard; bedroom: + nightstand, wardrobe).
-    Then each level adds a furniture set to decorate any room with, so by the last level the whole house is
-    yours. Furniture and clutter belong to the room they’re in. The level-up receipt has a **Walk to the …**
-    button for the new room. Clutter from a receipt lands in the room you’re in.
+The game follows the original concept (professor feedback, Dec 2026): **one room**, one clear loop.
+
+1. **START GAME** drops you into an **empty bedroom**. A short **tutorial** walks you through the loop
+   (Skip any time; replay it from **?** → Replay the tutorial).
+2. **scan receipt** (right side, or **R**) opens the receipt flow: **Upload photo**, the round **scan** button,
+   **Enter manually**, or **Try a sample receipt**. In demo mode the photo isn’t read: you get sample data, clearly marked.
+3. **Check the details**, then **Looks right**.
+4. **Why did you buy it?** Type or say a reason. Try *“I needed to replace my old shoes because they were broken.”*
+   or *“I bought this because I was stressed.”*
+5. **Get feedback**: each item is *Intentional*, *Unintentional* or *Needs a bit more context* (answer the
+   question). **Not quite right? Explain more** corrects it before anything happens.
+6. **Apply to my room**: intentional items earn **XP** (+15 each, +5 for reflecting, +5 for honesty on an
+   unintentional item). Unintentional items make a **mess** in the room.
+7. **XP and level** are always at the top left: the bar fills toward the next level.
+8. **Mess**: the **broom** under the XP bar opens *Your Room is Dirty!*. Cleaning costs the XP you’ve made
+   in your current level: you go back to the start of the level but **never drop a level**.
+9. **Decorate**: levels unlock bedroom furniture in the **catalogue** (right side, or **C**). Place, drag, turn
+   (**R** 45°, **Q / E** 15°). You own one of each piece. Chairs tuck into tables; small decor sits on table tops.
+10. **journal** (right side, or **J**) has tabs with icons, as in Angel’s design:
+    **+ New entry** (Upload Receipt / Record Journal, with your latest entry beside it) ·
+    **Past receipts** (each entry: date, purchase, cost, purchase type, journal, notes, XP) ·
+    **Level & XP** (progress, how to earn XP, recent XP changes) · **My journal** (free writing) ·
+    **Goals & about me**. The first journal page each day is **+10 XP**; each goal is **+10 XP** (up to 3 a day).
+11. **Walk and jump** (tap the floor, **WASD**, **Space**), **eyes view** (**V**), dress up in **Catalogue → Clothing**,
+    and customise your look from the **pause** screen (**Esc**). Reload: everything is saved.
 
 14. **Use things.** Walk up to furniture and press **E** (a little “E · …” bubble shows what's in reach), tap it and
     pick the action in its bar, or click it in the eyes view. The character walks over first.
@@ -88,8 +62,8 @@ npm run dev:all        # game on http://localhost:5173  +  AI proxy on :8787
     pat the cat, water the plant. Bath bubbles, swaying plants and dust in the air move on their own.
     On/off states are remembered on this device. What each item does: `src/config/interactions.js`.
 
-**Catalogue** (**C**): tabs for Furniture, Plants, Decor, Walls & rugs, Clothing and Collections. Search, filter by
-room, browse by collection (with how much of it is in your home), or press **Surprise me**. A ✨ on a card means you
+**Catalogue** (**C**): tabs for Furniture, Plants, Decor, Walls & rugs, Clothing and Collections. Search,
+browse by collection (with how much of it is in your home), or press **Surprise me**. A ✨ on a card means you
 can use it (sit, switch on, water…). **New** marks pieces from your latest level.
 **The Mimo collection**: 40 extra pieces built in code (`src/scene/collection.js`) in six themed collections:
 Plant Corner (monstera, fiddle-leaf fig, snake plant, cactus, orchid, tulips, succulents, hanging pothos, herbs,
@@ -212,9 +186,9 @@ A few small icons are still Lucide (see the checklist, B2).
 
 Everything is in `src/config/progression.js`. **All values are temporary and await team approval**
 (see `docs/DECISIONS.md`): points per intentional item, reflection bonus, level thresholds and unlocks,
-clutter per excess item, caps, cleaning costs and the whole-room discount, starting room and outfit.
-`lifetimePoints` drives level and never decreases; `availablePoints` is spent on tidying.
-They are two numbers in one progression system, not two currencies.
+clutter per unintentional item, caps, XP for journal pages and goals (`XP_RULES`), starting room and outfit.
+There is **one number, XP** (`lifetimePoints` in the save). Cleaning the room sets it back to the start of
+your current level (`store.js → cleanRoom`), so you never lose a level.
 
 Rooms and the house: `src/config/rooms.js` (names, unlock level, colours, floor style, `HOUSE.plan` = where each
 room sits, `HOUSE.doors` = which rooms connect and where the door is on the shared wall, door sizes).

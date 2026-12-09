@@ -1,9 +1,9 @@
 // Saved game state (persisted to localStorage). Gameplay rules live in ./logic.
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { STARTING_ROOM, STARTING_OUTFIT } from '../config/progression.js';
+import { STARTING_ROOM, STARTING_OUTFIT, XP_RULES } from '../config/progression.js';
 import { clothingById } from '../config/assets.js';
-import { levelForPoints, levelsGained, pointsForAssessment, cleaningCost, unlockedAt } from './logic/progression.js';
+import { levelForPoints, levelInfo, levelsGained, pointsForAssessment, unlockedAt } from './logic/progression.js';
 import { pickClutter, findClutterSpot, relocateCovered, hashString } from './logic/clutter.js';
 import { resolvePlacement, dependents, fromCell } from './logic/placement.js'; // eslint-disable-line no-unused-vars
 import { turn, unturn } from './logic/shapes.js';
@@ -105,8 +105,10 @@ function startingRoom() {
 
 const initialState = () => ({
   initialized: true,
+  /** XP. Drives your level; cleaning the room takes you back to the start of your current level. */
   lifetimePoints: 0,
-  availablePoints: 0,
+  /** What changed your XP, newest first: { id, at, kind: 'receipt' | 'page' | 'goal' | 'clean', amount, label } */
+  xpLog: [],
   lastSeenLevel: 1,
   /** The room you're in. `placed` and `clutter` always hold THIS room's things. */
   currentRoom: START_ROOM,
@@ -127,7 +129,9 @@ const initialState = () => ({
    * matters / workingOn = chosen chips, *Text = their own words, enough = their idea of enough,
    * notes = corrections Mimo remembers: { id, date, item, category, said }.
    */
-  profile: { matters: [], mattersText: '', workingOn: [], workingText: '', enough: '', notes: [] },
+  profile: { matters: [], mattersText: '', workingOn: [], workingText: '', enough: '', notes: [], goals: [] },
+  /** The hands-on tutorial: step index, or 'done'. */
+  tutorial: 0,
   fingerprints: [],
   imageHashes: [],
 });
@@ -191,7 +195,7 @@ export const useGame = create(
         };
         set({
           lifetimePoints: after,
-          availablePoints: state.availablePoints + pts.total,
+          xpLog: [{ id: uid('xp'), at: Date.now(), kind: 'receipt', amount: pts.total, label: receipt.store || 'Receipt', ref: purchaseId }, ...(state.xpLog || [])].slice(0, 200),
           clutter,
           purchases: [purchase, ...state.purchases],
           fingerprints: [...state.fingerprints, fingerprint],
@@ -276,9 +280,43 @@ export const useGame = create(
           return id;
         }
         const page = { id: uid('page'), createdAt: now, updatedAt: now, date: todayLocal(), text: clean, mood, prompt };
+        // the first page each day earns XP
+        const firstToday = !pages.some((p) => p.date === page.date);
         set({ journalPages: [page, ...pages] });
+        if (firstToday) get().addXp(XP_RULES.journalPage, 'page', 'Journal page');
         return page.id;
       },
+      /** Earn (or lose) XP, logged for the journal. Returns the levels gained. */
+      addXp(amount, kind, label) {
+        const s = get();
+        const before = s.lifetimePoints;
+        const after = Math.max(0, before + amount);
+        set({ lifetimePoints: after, xpLog: [{ id: uid('xp'), at: Date.now(), kind, amount, label }, ...(s.xpLog || [])].slice(0, 200) });
+        const levels = levelsGained(before, after);
+        return levels;
+      },
+      /** A goal you set (Journal → Goals). The first few each day earn XP. Returns the XP earned. */
+      addGoal(text) {
+        const clean = (text || '').trim().slice(0, 140);
+        if (!clean) return null;
+        const p = { ...initialState().profile, ...get().profile };
+        const today = todayLocal();
+        const goal = { id: uid('goal'), text: clean, date: today, done: false };
+        const rewardedToday = (p.goals || []).filter((g) => g.date === today && g.xp).length;
+        const xp = rewardedToday < XP_RULES.goalsPerDay ? XP_RULES.goal : 0;
+        set({ profile: { ...p, goals: [{ ...goal, xp }, ...(p.goals || [])] } });
+        const levels = xp ? get().addXp(xp, 'goal', 'Goal set') : [];
+        return { xp, levels };
+      },
+      toggleGoal(id) {
+        const p = { ...initialState().profile, ...get().profile };
+        set({ profile: { ...p, goals: (p.goals || []).map((g) => (g.id === id ? { ...g, done: !g.done } : g)) } });
+      },
+      removeGoal(id) {
+        const p = { ...initialState().profile, ...get().profile };
+        set({ profile: { ...p, goals: (p.goals || []).filter((g) => g.id !== id) } });
+      },
+      setTutorial(step) { set({ tutorial: step }); },
       setProfile(patch) {
         set({ profile: { ...initialState().profile, ...get().profile, ...patch } });
       },
@@ -299,14 +337,20 @@ export const useGame = create(
       },
 
       // ── Cleaning ───────────────────────────────────────
-      cleanClutter(ids) {
+      /**
+       * Clean the whole room. It costs the XP you've made in your current level:
+       * you start the level over, but never drop a level ("Your Room is Dirty!").
+       */
+      cleanRoom() {
         const s = get();
-        const pieces = s.clutter.filter((c) => ids.includes(c.id));
-        if (!pieces.length) return { ok: false, reason: 'nothing' };
-        const cost = cleaningCost(pieces, { all: pieces.length > 1 && pieces.length === s.clutter.length });
-        if (cost > s.availablePoints) return { ok: false, reason: 'points', cost };
-        set({ availablePoints: s.availablePoints - cost, clutter: s.clutter.filter((c) => !ids.includes(c.id)) });
-        return { ok: true, cost, removed: pieces.length };
+        if (!s.clutter.length) return { ok: false, reason: 'nothing' };
+        const cost = levelInfo(s.lifetimePoints).pointsIntoLevel;
+        set({
+          clutter: [],
+          lifetimePoints: s.lifetimePoints - cost,
+          xpLog: [{ id: uid('xp'), at: Date.now(), kind: 'clean', amount: -cost, label: 'Cleaned your room' }, ...(s.xpLog || [])].slice(0, 200),
+        });
+        return { ok: true, cost, removed: s.clutter.length };
       },
 
       // ── Character ──────────────────────────────────────
@@ -326,7 +370,7 @@ export const useGame = create(
 
       // ── Prototype tools (testing only) ─────────────────
       devAddPoints(n) {
-        set((s) => ({ lifetimePoints: s.lifetimePoints + n, availablePoints: s.availablePoints + n }));
+        set((s) => ({ lifetimePoints: s.lifetimePoints + n }));
       },
       devAddClutter(n, category = 'other') {
         const s = get();
@@ -345,30 +389,57 @@ export const useGame = create(
     }),
     {
       name: SAVE_KEY,
-      version: 5,
+      version: 7,
       storage: createJSONStorage(() => localStorage),
       // Older saves: v1 had one room; v2–v4 had 6 × 6 m rooms on a 1 m grid.
       // v5: rooms have their own sizes, furniture has free positions and angles.
-      // Convert, then put away whatever no longer fits (it stays in the Catalogue),
-      // add each visited room's basics where they fit, and re-home clutter.
+      // v6: the move-in / temptations / chores experiment (Dec 2026), since removed.
+      // v7: Mimo is one room again (the bedroom) and XP is one number.
       migrate(persisted, version) {
-        if (!persisted || version >= 5) return persisted;
-        let state = version < 2 ? { ...persisted, currentRoom: START_ROOM, roomData: {} } : persisted;
-        let removed = 0;
-        const update = (roomId, data) => {
-          const fitted = fitToRoom(fromCells(data.placed || []), roomId);
-          removed += fitted.removed.length;
-          const placed = furnish(fitted.placed, roomById[roomId]?.basics || [], roomId, { skipExisting: true });
-          const clutter = relocateCovered(placed, data.clutter || [], keepClear(placed, roomId), geomFor(roomId));
-          return { ...data, placed, clutter };
-        };
-        const roomData = Object.fromEntries(Object.entries(state.roomData || {}).map(([id, d]) => [id, update(id, d)]));
-        const here = update(state.currentRoom || START_ROOM, { placed: state.placed, clutter: state.clutter });
-        return { ...state, currentRoom: state.currentRoom || START_ROOM, placed: here.placed, clutter: here.clutter, roomData, doorwayNotice: (state.doorwayNotice || 0) + removed };
+        if (!persisted) return persisted;
+        let state = persisted;
+        if (version < 5) {
+          state = version < 2 ? { ...persisted, currentRoom: START_ROOM, roomData: {} } : persisted;
+          let removed = 0;
+          const update = (roomId, data) => {
+            const fitted = fitToRoom(fromCells(data.placed || []), roomId);
+            removed += fitted.removed.length;
+            const placed = furnish(fitted.placed, roomById[roomId]?.basics || [], roomId, { skipExisting: true });
+            const clutter = relocateCovered(placed, data.clutter || [], keepClear(placed, roomId), geomFor(roomId));
+            return { ...data, placed, clutter };
+          };
+          const roomData = Object.fromEntries(Object.entries(state.roomData || {}).map(([id, d]) => [id, update(id, d)]));
+          const here = update(state.currentRoom || START_ROOM, { placed: state.placed, clutter: state.clutter });
+          state = { ...state, currentRoom: state.currentRoom || START_ROOM, placed: here.placed, clutter: here.clutter, roomData, doorwayNotice: (state.doorwayNotice || 0) + removed };
+        }
+        if (version < 7) state = toOneRoom(state);
+        return state;
       },
     },
   ),
 );
+
+/**
+ * v7: keep only the bedroom (whatever was in other rooms goes back to the catalogue),
+ * drop the removed experiment's state, and keep only receipt mess.
+ */
+export function toOneRoom(state) {
+  const bedroom = (state.currentRoom || START_ROOM) === START_ROOM
+    ? { placed: state.placed || [], clutter: state.clutter || [] }
+    : state.roomData?.[START_ROOM] || { placed: [], clutter: [] };
+  const { availablePoints, moveIn, jar, wishlist, temptLog, doorstep, chores, ...rest } = state; // eslint-disable-line no-unused-vars
+  const clutter = (bedroom.clutter || []).filter((c) => !c.stuff && c.sourcePurchaseId !== 'forgot' && c.sourcePurchaseId !== 'move-in');
+  return {
+    ...rest,
+    currentRoom: START_ROOM,
+    placed: bedroom.placed || [],
+    clutter,
+    roomData: {},
+    xpLog: rest.xpLog || [],
+    profile: { ...initialState().profile, ...(rest.profile || {}) },
+    tutorial: (rest.purchases || []).length ? 'done' : 0,
+  };
+}
 
 // the current room's size follows the saved room
 activateRoom(useGame.getState().currentRoom || START_ROOM);

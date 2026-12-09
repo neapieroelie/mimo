@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   Camera, PenLine, Plus, Trash2, Mic, MicOff, Sparkles, Leaf, Package, ImageUp,
   AlertCircle, RefreshCw, CheckCircle2, HelpCircle, ShieldCheck, MessageCircle,
-  BookOpen, Receipt, NotebookPen, Library, ChevronRight, Pencil, Check, Heart, X,
+  BookOpen, Receipt, NotebookPen, Library, ChevronRight, ChevronLeft, Pencil, Check, Heart, X, Target, Square, CheckSquare,
 } from 'lucide-react';
 import { PROMPTS, MOODS, promptOfTheDay, MATTERS, WORKING_ON } from '../../config/journal.js';
 import { useGame } from '../../game/store.js';
@@ -12,18 +12,18 @@ import { useUI } from '../uiStore.js';
 import { PURCHASE_CATEGORIES } from '../../config/progression.js';
 import { readReceipt, assessPurchase, historyForAI, profileForAI } from '../../ai/client.js';
 import { normalizeReceipt, normalizeItem, receiptFingerprint, hashBytes, itemsTotal, formatMoney, todayLocal, moneyText, parseMoney } from '../../game/logic/receipts.js';
-import { pointsForAssessment } from '../../game/logic/progression.js';
+import { pointsForAssessment, levelInfo, levelsGained } from '../../game/logic/progression.js';
+import { XP_RULES, POINTS } from '../../config/progression.js';
 import { useVoice, micExplained, setMicExplained } from './useVoice.js';
-import { Notebook, Rule } from '../brand/Brand.jsx';
+import { Notebook, Rule, ICONS } from '../brand/Brand.jsx';
 
-// The coloured tab markers are the journal's sections.
+// The coloured tab markers are the journal's sections, with Angel's icons (Figma "Bool modal").
 const SECTIONS = [
-  { id: 'contents', color: 'warm-linen', label: 'Contents' },
-  { id: 'receipt', color: 'rose-milk', label: 'Log a receipt' },
-  { id: 'write', color: 'soft-sage', label: 'Write a page' },
-  { id: 'pages', color: 'honey-butter', label: 'My pages' },
-  { id: 'history', color: 'lilac-haze', label: 'Past receipts' },
-  { id: 'me', color: 'morning-mist', label: 'About me' },
+  { id: 'new', color: 'rose-milk', label: 'New entry', icon: ICONS.plus },
+  { id: 'receipts', color: 'honey-butter', label: 'Past receipts', icon: ICONS.receipt },
+  { id: 'level', color: 'soft-sage', label: 'Level & XP', icon: ICONS.star },
+  { id: 'journal', color: 'morning-mist', label: 'My journal', icon: ICONS.journal },
+  { id: 'goals', color: 'lilac-haze', label: 'Goals & about me', icon: <Target size={17} strokeWidth={2.6} color="#51483F" /> },
 ];
 // Logging a receipt has four steps, shown as a little bar at the top of the page.
 const FLOW = [
@@ -36,10 +36,10 @@ const STEP_OF = {
   home: 'add', camera: 'add', processing: 'add', 'scan-failed': 'add', duplicate: 'add',
   review: 'review', reflect: 'reflect', assessing: 'feedback', assessment: 'feedback', result: 'feedback',
 };
-const SECTION_OF = (view) => (STEP_OF[view] ? 'receipt' : { contents: 'contents', write: 'write', pages: 'pages', history: 'history', entry: 'history', me: 'me' }[view] || 'contents');
+const SECTION_OF = (view) => (STEP_OF[view] ? 'new' : { contents: 'new', history: 'receipts', entry: 'receipts', level: 'level', write: 'journal', pages: 'journal', goals: 'goals', me: 'goals' }[view] || 'new');
 const VERDICT = {
   intentional: { label: 'Intentional', icon: CheckCircle2 },
-  excess: { label: 'Excess spending', icon: Package },
+  excess: { label: 'Unintentional', icon: Package },
   unclear: { label: 'Needs a bit more context', icon: HelpCircle },
 };
 const catLabel = (id) => PURCHASE_CATEGORIES.find((c) => c.id === id)?.label || 'Other';
@@ -61,14 +61,19 @@ export default function Journal() {
   const j = useUI((s) => s.journal);
   const set = useUI((s) => s.setJournal);
   const narrow = useNarrow();
-  const close = () => useUI.getState().closePanel();
+  // closing after a receipt that made a mess: "Your Room is Dirty!"
+  const close = () => {
+    const messy = j.view === 'result' && j.result?.clutter > 0;
+    useUI.getState().closePanel();
+    if (messy) setTimeout(() => useUI.getState().openDirty(), 450);
+  };
   const section = SECTION_OF(j.view);
   const busy = j.view === 'processing' || j.view === 'assessing';
   // tabs: jump between sections; a receipt in progress waits where you left it
   const go = (id) => {
     if (busy) return;
     const leaving = STEP_OF[j.view] ? { flowView: j.view } : {};
-    const view = id === 'receipt' ? (j.result ? 'home' : j.flowView || 'home') : { contents: 'contents', write: 'write', pages: 'pages', history: 'history', me: 'me' }[id];
+    const view = id === 'new' ? (j.receipt && !j.result ? j.flowView || 'contents' : 'contents') : { receipts: 'history', level: 'level', journal: (useGame.getState().journalPages || []).length ? 'pages' : 'write', goals: 'goals' }[id];
     set({ ...leaving, view });
   };
 
@@ -153,6 +158,8 @@ const VIEWS = {
   result: asView(ResultView),
   history: HistoryComp,
   entry: HistoryComp,
+  level: asView(LevelView),
+  goals: asView(GoalsView),
 };
 
 /* ── 1. Add a receipt (rose) — Figma "Recpt Bool" ────── */
@@ -184,6 +191,10 @@ function HomeView() {
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; pick(f); }} />
         <div className="rule-cap" style={{ margin: '18px 0' }}><hr className="rule" /><span style={{ fontSize: 12 }}>or</span><hr className="rule" /></div>
         <button className="btn btn-block" onClick={startManual}><PenLine size={18} /> Enter manually</button>
+        <button className="btn btn-block btn-ghost" data-tut="sample-receipt" style={{ marginTop: 8 }} onClick={() => set({
+          view: 'review', source: 'sample', preview: null, imageHash: null, scanNote: null, scanMode: null, assessment: null, assessError: null, sharedReflection: false, fingerprint: null, result: null,
+          receipt: { store: 'Thrift Town', date: todayLocal(), currency: 'CAD', total: 14.99, items: [normalizeItem({ name: 'Wool sweater', price: 14.99, quantity: 1, category: 'clothing' })] },
+        })}><Receipt size={18} /> Try a sample receipt</button>
         <p className="xs muted row" style={{ gap: 6, marginTop: 18 }}><ShieldCheck size={14} /> Receipt photos aren’t saved. Mimo keeps only the store, date, items and prices.</p>
       </>
     ),
@@ -360,7 +371,8 @@ function ReviewView() {
     setTouched(true);
     if (!valid) return;
     const clean = normalizeReceipt({ ...r, total: r.total || computed });
-    const fingerprint = receiptFingerprint(clean);
+    // the tutorial's sample receipt can be logged again later (it's not a real purchase)
+    const fingerprint = j.source === 'sample' ? `sample-${Date.now()}` : receiptFingerprint(clean);
     const dup = useGame.getState().isDuplicate({ fingerprint });
     if (dup) return set({ view: 'duplicate', duplicateOf: dup.id || null, receipt: clean });
     set({ view: 'reflect', receipt: { ...clean, items: clean.items.map((i) => ({ ...i, reflection: r.items.find((x) => x.id === i.id)?.reflection || '' })) }, fingerprint, assessment: null, result: null });
@@ -404,7 +416,7 @@ function ReviewView() {
         {touched && !valid && <div className="notice bad small">Every item needs a name (and you need at least one item).</div>}
       </div>
     ),
-    footer: <button className="btn btn-primary" onClick={confirm}>Looks right</button>,
+    footer: <button className="btn btn-primary" data-tut="review-next" onClick={confirm}>Looks right</button>,
   };
 }
 
@@ -537,7 +549,7 @@ function ReflectView() {
     footer: (
       <>
         <span className="xs muted grow">{filled ? '' : 'Add a reason for each item to continue.'}</span>
-        <button className="btn btn-primary" disabled={!filled} onClick={() => runAssessment()}><Sparkles size={18} /> Get feedback</button>
+        <button className="btn btn-primary" data-tut="reflect-submit" disabled={!filled} onClick={() => runAssessment()}><Sparkles size={18} /> Get feedback</button>
       </>
     ),
   };
@@ -640,7 +652,7 @@ function AssessmentView() {
       receipt: j.receipt, items, overallMessage: a.overallMessage, aiMode: a.mode, fingerprint: j.fingerprint, imageHash: j.imageHash,
     });
     if (result.duplicate) return set({ view: 'duplicate' });
-    set({ view: 'result', result: { points: result.points, clutter: result.clutterAdded.length, levels: result.levelsGained, message: a.overallMessage } });
+    set({ view: 'result', result: { points: result.points, clutter: result.clutterAdded.length, levels: result.levelsGained, message: a.overallMessage, purchaseId: result.purchase?.id } });
     if (result.levelsGained.length) useUI.getState().queueLevelUps(result.levelsGained);
   };
 
@@ -653,8 +665,8 @@ function AssessmentView() {
         {a.overallMessage && <p className="display" style={{ fontSize: 20, margin: '14px 0' }}>{a.overallMessage}</p>}
         <div className="stack" style={{ gap: 8, background: 'var(--oat-milk)', borderRadius: 16, padding: 16 }}>
           <strong>When you apply this:</strong>
-          <span className="row" style={{ gap: 6 }}><Leaf size={16} /> {pts.total > 0 ? `+${pts.total} points (${[pts.intentional && `${pts.intentional} intentional`, pts.noticed && `+${pts.noticed} for being honest`, pts.bonus && `+${pts.bonus} for reflecting`].filter(Boolean).join(', ')})` : 'No points this time'}</span>
-          <span className="row" style={{ gap: 6 }}><Package size={16} /> {pts.excess > 0 ? `Some clutter will appear in your room (${pts.excess} excess item${pts.excess === 1 ? '' : 's'})` : 'No new clutter'}</span>
+          <span className="row" style={{ gap: 6 }}><Leaf size={16} /> {pts.total > 0 ? `+${pts.total} XP (${[pts.intentional && `${pts.intentional} intentional`, pts.noticed && `+${pts.noticed} for being honest`, pts.bonus && `+${pts.bonus} for reflecting`].filter(Boolean).join(', ')})` : 'No XP this time'}</span>
+          <span className="row" style={{ gap: 6 }}><Package size={16} /> {pts.excess > 0 ? `Your room will get messy (${pts.excess} unintentional purchase${pts.excess === 1 ? '' : 's'})` : 'Your room stays tidy'}</span>
           {unclear > 0 && <span className="xs muted">{unclear} item{unclear === 1 ? ' still needs' : 's still need'} context and won’t affect your room unless you answer.</span>}
         </div>
       </>
@@ -695,7 +707,7 @@ function AssessmentView() {
     footer: (
       <>
         <button className="btn btn-ghost" onClick={() => set({ view: 'reflect', assessment: null })}>Edit reflections</button>
-        <button className="btn btn-primary" onClick={apply} disabled={unclear === verdicts.length} title={unclear === verdicts.length ? 'Answer the question first' : undefined}>Apply to my room</button>
+        <button className="btn btn-primary" data-tut="apply" onClick={apply} disabled={unclear === verdicts.length} title={unclear === verdicts.length ? 'Answer the question first' : undefined}>Apply to my room</button>
       </>
     ),
   };
@@ -710,82 +722,48 @@ function ResultView() {
         <PageTitle>All done</PageTitle>
         <p className="display" style={{ fontSize: 20 }}>{r.message || 'Thanks for reflecting.'}</p>
         <div className="row" style={{ marginTop: 18 }}>
-          <div className="result-tile" style={{ background: 'var(--soft-sage)' }}><div className="big">+{r.points.total}</div><div className="small">points</div></div>
-          <div className="result-tile" style={{ background: r.clutter ? 'var(--honey-butter)' : 'var(--oat-milk)' }}><div className="big">{r.clutter}</div><div className="small">new clutter</div></div>
+          <div className="result-tile" style={{ background: 'var(--soft-sage)' }}><div className="big">+{r.points.total}</div><div className="small">XP</div></div>
+          <div className="result-tile" style={{ background: r.clutter ? 'var(--honey-butter)' : 'var(--oat-milk)' }}><div className="big">{r.clutter}</div><div className="small">mess in your room</div></div>
         </div>
       </>
     ),
     right: (
       <div className="stack">
         {r.levels?.length > 0 && <div className="notice good"><Sparkles size={18} style={{ flex: 'none' }} /><span>You reached level {r.levels.at(-1).level}! New things are waiting in your Catalogue.</span></div>}
-        {r.clutter > 0 && <p className="small muted">Clutter isn’t a punishment, just a nudge. You can tidy it up with points from future mindful choices.</p>}
+        {r.clutter > 0 && <p className="small muted">Your unintentional spending made a bit of a mess in your room. Clean it with the broom (top left): it costs the XP you’ve made in this level.</p>}
         <ReceiptSummary r={j.receipt} />
       </div>
     ),
     footer: (
       <>
+        <button className="btn btn-ghost" onClick={() => useUI.getState().setJournal({ view: 'history', entryId: r.purchaseId })}>See my entry</button>
         <button className="btn btn-ghost" onClick={() => useUI.getState().resetJournal('home')}>Log another</button>
-        <button className="btn btn-primary" onClick={() => { useUI.getState().resetJournal(); useUI.getState().closePanel(); }}>Back to my room</button>
+        <button className="btn btn-primary" data-tut="back-room" onClick={() => { const messy = r.clutter > 0; useUI.getState().resetJournal(); useUI.getState().closePanel(); if (messy) setTimeout(() => useUI.getState().openDirty(), 450); }}>Back to my room</button>
       </>
     ),
   };
 }
 
-/* ── 5. Past receipts (lilac) ────────────────────────── */
+/* ── Past receipts (honey): two entries per spread, newest first ── */
 function HistoryView() {
   const purchases = useGame((s) => s.purchases);
   const entryId = useUI((s) => s.journal.entryId);
   const set = useUI((s) => s.setJournal);
-  const p = purchases.find((x) => x.id === entryId) || purchases[0];
+  const start = Math.max(0, purchases.findIndex((x) => x.id === entryId));
+  const i = start - (start % 2); // spreads start on an even entry
+  const a = purchases[i];
+  const b = purchases[i + 1];
+  const goTo = (k) => set({ view: 'history', entryId: purchases[k]?.id });
+  if (!a) {
+    return {
+      left: (<><PageTitle>Past receipts</PageTitle><p className="muted small">Nothing logged yet. Your receipts will show up here with the date, the kind of purchase and the XP you earned.</p>
+        <button className="btn" onClick={() => set({ view: 'home' })}><Receipt size={16} /> Upload your first receipt</button></>),
+      right: <div className="entry-empty"><img src={ICONS.receipt} alt="" width={36} /></div>,
+    };
+  }
   return {
-    left: (
-      <>
-        <PageTitle>Past receipts</PageTitle>
-        {purchases.length === 0 && <p className="muted small">Nothing logged yet. Your reflections will show up here.</p>}
-        <div className="stack" style={{ gap: 0 }}>
-          {purchases.map((x) => {
-            const counts = x.items.reduce((a, i) => ({ ...a, [i.verdict]: (a[i.verdict] || 0) + 1 }), {});
-            return (
-              <button key={x.id} className={`history-row ${p && x.id === p.id ? 'on' : ''}`} onClick={() => set({ view: 'history', entryId: x.id })}>
-                <span className="grow" style={{ textAlign: 'left' }}>
-                  <strong>{x.store || 'Purchase'}</strong>
-                  <span className="xs muted" style={{ display: 'block' }}>{x.date} · {x.items.length} item{x.items.length === 1 ? '' : 's'} · {formatMoney(x.total, x.currency)}</span>
-                </span>
-                <span className="row" style={{ gap: 4 }}>
-                  {counts.intentional ? <span className="chip intentional">{counts.intentional}</span> : null}
-                  {counts.excess ? <span className="chip excess">{counts.excess}</span> : null}
-                  {x.aiMode === 'demo' && <span className="chip demo">demo</span>}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </>
-    ),
-    right: p ? (
-      <div className="stack">
-        <div className="row between">
-          <div><h3>{p.store || 'Purchase'}</h3><div className="small muted">{p.date} · {formatMoney(p.total, p.currency)}</div></div>
-          <div className="row" style={{ gap: 6 }}>
-            {p.pointsAwarded ? <span className="chip"><Leaf size={12} />+{p.pointsAwarded}</span> : null}
-            <span className={`chip ${p.aiMode}`}>{p.aiMode === 'demo' ? 'Demo assessment' : 'AI assessment'}</span>
-          </div>
-        </div>
-        {p.overallMessage && <p className="display" style={{ fontSize: 17 }}>{p.overallMessage}</p>}
-        {p.items.map((i) => {
-          const V = VERDICT[i.verdict] || VERDICT.unclear;
-          return (
-            <div key={i.id} className={`card stack verdict-card ${i.verdict}`}>
-              <div className="row between"><strong>{i.name}</strong><span className={`chip ${i.verdict}`}><V.icon size={13} /> {V.label}</span></div>
-              <div className="xs muted">{catLabel(i.category)} · qty {i.quantity} · {formatMoney(i.price, p.currency)}</div>
-              {i.reflection && <p className="small">“{i.reflection}”</p>}
-              {i.clarification && <p className="small muted">Added: “{i.clarification}”</p>}
-              {i.explanation && <p className="small" style={{ background: 'var(--oat-milk)', padding: 10, borderRadius: 10 }}>{i.explanation}</p>}
-            </div>
-          );
-        })}
-      </div>
-    ) : <div style={{ display: 'grid', placeItems: 'center', minHeight: '100%' }}><p className="muted small">Pick a receipt to see your reflection.</p></div>,
+    left: <><span className="sr-only" id="journal-title">Past receipts</span><EntryPage p={a} onPrev={i > 0 ? () => goTo(i - 2) : null} onNext={null} /></>,
+    right: b ? <EntryPage p={b} onPrev={null} onNext={i + 2 < purchases.length ? () => goTo(i + 2) : null} /> : <div className="entry-empty"><p className="small muted">That’s all your receipts so far.</p></div>,
   };
 }
 
@@ -819,52 +797,186 @@ function FlowSteps() {
   );
 }
 
-/* ── Contents: where everything is ───────────────────── */
+/* ── New entry (rose ⊕): Upload Receipt · Record Journal | your latest entry ── */
 function ContentsView() {
   const set = useUI((s) => s.setJournal);
   const purchases = useGame((s) => s.purchases);
-  const pages = useGame((s) => s.journalPages) || [];
   const j = useUI((s) => s.journal);
-  const today = new Date();
-  const prompt = promptOfTheDay(today);
   const inProgress = j.receipt && !j.result;
-  const profile = useGame((s) => s.profile);
-  const hasProfile = !!(profile?.matters?.length || profile?.mattersText || profile?.workingOn?.length || profile?.workingText || profile?.enough);
-  const items = [
-    { id: 'receipt', icon: Receipt, color: 'rose-milk', title: inProgress ? 'Finish your receipt' : 'Log a receipt', text: 'Scan, upload or type something you bought, then think about why.', go: () => set({ view: inProgress ? (j.flowView || 'review') : 'home' }) },
-    { id: 'write', icon: NotebookPen, color: 'soft-sage', title: 'Write a page', text: 'Free writing: how today felt, what you want, what you skipped.', go: () => set({ view: 'write', pageId: null, draft: '', mood: null, prompt: null }) },
-    { id: 'pages', icon: BookOpen, color: 'honey-butter', title: 'My pages', text: pages.length ? `${pages.length} page${pages.length === 1 ? '' : 's'} so far.` : 'Everything you write lives here.', go: () => set({ view: 'pages' }) },
-    { id: 'history', icon: Library, color: 'lilac-haze', title: 'Past receipts', text: purchases.length ? `${purchases.length} receipt${purchases.length === 1 ? '' : 's'} and what you thought about them.` : 'Your logged receipts and reflections.', go: () => set({ view: 'history' }) },
-    { id: 'me', icon: Heart, color: 'morning-mist', title: 'About me', text: hasProfile ? 'What matters to you, so Mimo judges by your values.' : 'Tell Mimo what matters to you. Everyone’s “need” is different.', go: () => set({ view: 'me' }) },
-  ];
+  const [i, setI] = useState(0);
+  const p = purchases[Math.min(i, purchases.length - 1)];
+  return {
+    left: (
+      <div className="new-entry">
+        <span className="sr-only" id="journal-title">New entry</span>
+        <button className="big-entry" data-tut="upload-receipt" onClick={() => set({ view: inProgress ? (j.flowView || 'review') : 'home' })}>
+          <span className="big-entry-art barcode" aria-hidden>
+            <img src={ICONS.barcode} alt="" />
+            <span className="plus-badge"><Plus size={26} strokeWidth={3.4} /></span>
+          </span>
+          <span className="big-entry-label">{inProgress ? 'Finish your receipt' : 'Upload Receipt'}</span>
+          <span className="big-entry-sub">+XP for each intentional purchase</span>
+        </button>
+        <button className="big-entry" onClick={() => set({ view: 'write', pageId: null, draft: '', mood: null, prompt: null })}>
+          <span className="big-entry-art mic" aria-hidden>
+            <span className="mic-body"><span className="plus-badge"><Plus size={22} strokeWidth={3.4} /></span></span>
+            <span className="mic-stand" />
+          </span>
+          <span className="big-entry-label">Record Journal</span>
+          <span className="big-entry-sub">+{XP_RULES.journalPage} XP for your first page each day</span>
+        </button>
+      </div>
+    ),
+    right: p ? (
+      <EntryPage p={p}
+        onPrev={i > 0 ? () => setI(i - 1) : null}
+        onNext={i < purchases.length - 1 ? () => setI(i + 1) : null} />
+    ) : (
+      <div className="entry-empty">
+        <img src={ICONS.star} alt="" width={40} />
+        <h3>Your entries live here</h3>
+        <p className="small muted">Upload a receipt and tell Mimo why you bought it. You’ll see the date, what kind of purchase it was and the XP you earned.</p>
+      </div>
+    ),
+  };
+}
+
+/* ── One receipt, the way Angel's journal shows it ──────── */
+const dateMDY = (iso, at) => {
+  const d = iso ? new Date(`${iso}T12:00:00`) : new Date(at);
+  return Number.isNaN(d.getTime()) ? '' : `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`;
+};
+function purchaseType(p) {
+  const v = p.items.map((i) => i.verdict);
+  if (v.length && v.every((x) => x === 'intentional')) return { label: 'Intentional', cls: 'good' };
+  if (v.length && v.every((x) => x === 'excess')) return { label: 'Unintentional', cls: 'bad' };
+  if (v.includes('intentional') && v.includes('excess')) return { label: 'Mixed', cls: 'mixed' };
+  return { label: 'Needs more context', cls: '' };
+}
+function EntryPage({ p, onPrev, onNext }) {
+  const type = purchaseType(p);
+  const names = p.items.map((i) => i.name).filter(Boolean);
+  const purchase = names.length <= 2 ? names.join(', ') : `${names.slice(0, 2).join(', ')} +${names.length - 2} more`;
+  const journal = [...new Set(p.items.map((i) => i.reflection).filter(Boolean))].join(' ');
+  const xp = p.pointsAwarded || 0;
+  return (
+    <article className="entry-page">
+      <header className="entry-date">
+        {onPrev ? <button className="entry-arrow" onClick={onPrev} aria-label="Newer entry"><ChevronLeft size={22} strokeWidth={2.6} /></button> : <span className="entry-arrow" />}
+        <h3>{dateMDY(p.date, p.createdAt)}</h3>
+        {onNext ? <button className="entry-arrow" onClick={onNext} aria-label="Older entry"><ChevronRight size={22} strokeWidth={2.6} /></button> : <span className="entry-arrow" />}
+      </header>
+      <dl className="entry-facts">
+        <dt>Purchase:</dt><dd>{purchase || 'Purchase'}</dd>
+        <dt>Cost:</dt><dd>{formatMoney(p.total, p.currency)}</dd>
+        <dt>Purchase Type:</dt><dd className={`ptype ${type.cls}`}>{type.label}</dd>
+        <dt>From:</dt><dd>{p.store || '—'}</dd>
+      </dl>
+      {journal && <section className="entry-block"><h4>Journal:</h4><p>{journal}</p></section>}
+      {p.overallMessage && <section className="entry-block"><h4>Notes:</h4><p>{p.overallMessage}</p></section>}
+      <footer className={`entry-xp ${xp < 0 ? 'neg' : ''}`}>
+        <img src={ICONS.star} alt="" width={30} />
+        <span>XP: {xp >= 0 ? '+' : ''}{xp}</span>
+      </footer>
+    </article>
+  );
+}
+
+/* ── Level & XP (sage ★) ─────────────────────────────── */
+function LevelView() {
+  const lifetime = useGame((s) => s.lifetimePoints);
+  const log = useGame((s) => s.xpLog) || [];
+  const set = useUI((s) => s.setJournal);
+  const info = levelInfo(lifetime);
+  return {
+    left: (
+      <div className="level-page">
+        <h2 id="journal-title" className="level-title">Level {info.level}</h2>
+        <p className="xs" style={{ margin: 0 }}>{info.isMax ? 'You’ve reached the top level!' : 'xp until next level:'}</p>
+        {!info.isMax && (
+          <div className="level-big"><img src={ICONS.star} alt="" /><span>{info.toNext}</span></div>
+        )}
+        <h3 className="level-gain">Gain XP By…</h3>
+        <p style={{ margin: 0 }}>Scan a Receipt or make a journal entry!</p>
+        <div className="level-ways">
+          <button onClick={() => set({ view: 'write', pageId: null, draft: '', mood: null, prompt: null })}><img src={ICONS.journal} alt="" /><span>journal</span></button>
+          <button onClick={() => set({ view: 'home' })}><img src={ICONS.receipt} alt="" className="r" /><span>receipts</span></button>
+          <button onClick={() => set({ view: 'goals' })}><Target size={34} strokeWidth={2.2} color="#75695C" /><span>goals</span></button>
+        </div>
+        <ul className="level-rules xs muted">
+          <li>+{POINTS.perIntentionalItem} XP for each intentional purchase, +{POINTS.reflectionBonus} for reflecting</li>
+          <li>+{POINTS.perExcessItem} XP for being honest about an unintentional one (but your room gets messy)</li>
+          <li>+{XP_RULES.journalPage} XP for your first journal page each day · +{XP_RULES.goal} XP for a new goal</li>
+          <li>Cleaning a messy room starts your current level over</li>
+        </ul>
+      </div>
+    ),
+    right: (
+      <div className="level-right">
+        <div className="vbar" role="progressbar" aria-valuemin={0} aria-valuemax={info.pointsForLevel || 1} aria-valuenow={info.pointsIntoLevel} aria-label={`Level ${info.level} progress`}>
+          <span className="vbar-fill" style={{ height: `${Math.max(4, info.progress * 100)}%` }} />
+          <span className="vbar-badge"><img src={ICONS.star} alt="" /><b>{info.level}</b></span>
+        </div>
+        <div className="vbar-meta">
+          <b>{info.isMax ? 'Max level' : `${info.pointsIntoLevel} / ${info.pointsForLevel} XP`}</b>
+          {log.length > 0 && (
+            <ul className="xp-log">
+              {log.slice(0, 6).map((e) => (
+                <li key={e.id}><span>{e.label}</span><b className={e.amount < 0 ? 'neg' : ''}>{e.amount >= 0 ? '+' : ''}{e.amount}</b></li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    ),
+  };
+}
+
+/* ── Goals (lilac) ───────────────────────────────────── */
+function GoalsView() {
+  const profile = useGame((s) => s.profile) || {};
+  const goals = profile.goals || [];
+  const set = useUI((s) => s.setJournal);
+  const [text, setText] = useState('');
+  const add = () => {
+    const r = useGame.getState().addGoal(text);
+    if (!r) return;
+    setText('');
+    const ui = useUI.getState();
+    ui.toast(r.xp ? `Goal set · +${r.xp} XP` : 'Goal set');
+    if (r.levels?.length) ui.queueLevelUps(r.levels);
+  };
   return {
     left: (
       <>
-        <PageTitle kicker={today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}>My journal</PageTitle>
-        <p className="muted">A quiet place for your receipts and your thoughts. Pick where to go, or use the coloured tabs on the edge.</p>
-        <div className="prompt-card">
-          <span className="xs page-kicker">Today’s question</span>
-          <p className="display">{prompt}</p>
-          <button className="btn btn-sm" onClick={() => set({ view: 'write', pageId: null, draft: '', mood: null, prompt })}><PenLine size={15} /> Write about it</button>
+        <PageTitle kicker={`+${XP_RULES.goal} XP for each new goal (up to ${XP_RULES.goalsPerDay} a day)`}>My goals</PageTitle>
+        <p className="small muted">Small, real goals for how you want to shop and live. Mimo keeps them in mind when it reads your receipts.</p>
+        <div className="goal-add">
+          <input className="input" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }}
+            placeholder="e.g. No new clothes until January" maxLength={140} aria-label="A new goal" />
+          <button className="btn btn-primary" onClick={add} disabled={!text.trim()}><Plus size={16} /> Add</button>
         </div>
-        <div className="row" style={{ gap: 10, marginTop: 16 }}>
-          <div className="result-tile" style={{ background: 'var(--oat-milk)' }}><div className="big">{purchases.length}</div><div className="small">receipts</div></div>
-          <div className="result-tile" style={{ background: 'var(--oat-milk)' }}><div className="big">{pages.length}</div><div className="small">pages</div></div>
-        </div>
+        {goals.length === 0 ? <p className="xs muted">No goals yet.</p> : (
+          <ul className="goal-list">
+            {goals.map((g) => (
+              <li key={g.id} className={g.done ? 'done' : ''}>
+                <button className="icon-btn ghost" onClick={() => useGame.getState().toggleGoal(g.id)} aria-label={g.done ? 'Mark not done' : 'Mark done'}>
+                  {g.done ? <CheckSquare size={20} /> : <Square size={20} />}
+                </button>
+                <span className="grow">{g.text}</span>
+                <button className="icon-btn ghost" onClick={() => useGame.getState().removeGoal(g.id)} aria-label={`Remove goal: ${g.text}`}><X size={16} /></button>
+              </li>
+            ))}
+          </ul>
+        )}
       </>
     ),
     right: (
-      <nav className="toc" aria-label="Journal contents">
-        <h3 className="toc-title">Contents</h3>
-        {items.map((it, i) => (
-          <button key={it.id} className="toc-row" onClick={it.go} style={{ '--accent': `var(--${it.color})` }}>
-            <span className="toc-n">{String(i + 1).padStart(2, '0')}</span>
-            <span className="toc-icon"><it.icon size={20} aria-hidden /></span>
-            <span className="toc-text"><b>{it.title}</b><span className="small muted">{it.text}</span></span>
-            <ChevronRight size={18} aria-hidden className="toc-go" />
-          </button>
-        ))}
-      </nav>
+      <div className="stack" style={{ alignContent: 'start' }}>
+        <h3 style={{ margin: 0 }}>About me</h3>
+        <p className="small muted">Everyone’s “need” is different. Tell Mimo what matters to you, so it judges each purchase by your values, not someone else’s.</p>
+        <button className="btn" onClick={() => set({ view: 'me' })}><Heart size={16} /> What matters to me</button>
+      </div>
     ),
   };
 }
@@ -879,9 +991,13 @@ function WriteView() {
   const voice = useVoice((text) => set({ draft: text }));
   const save = () => {
     if (voice.listening) voice.stop();
+    const before = useGame.getState().lifetimePoints;
     const id = useGame.getState().savePage({ id: editing?.id, text: draft, mood: j.mood || null, prompt: j.prompt || null });
     if (!id) return;
-    useUI.getState().toast(editing ? 'Page updated' : 'Saved to your journal');
+    const gained = useGame.getState().lifetimePoints - before;
+    const ui = useUI.getState();
+    ui.toast(editing ? 'Page updated' : gained ? `Saved to your journal · +${gained} XP` : 'Saved to your journal');
+    if (gained) { const l = levelsGained(before, before + gained); if (l.length) ui.queueLevelUps(l); }
     set({ view: 'pages', pageId: id, draft: '', mood: null, prompt: null });
   };
   const date = editing ? new Date(editing.createdAt) : new Date();

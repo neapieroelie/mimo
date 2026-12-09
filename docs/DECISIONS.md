@@ -71,3 +71,15 @@ Each one lives in a config file, so changing it doesn’t touch game logic.
 | 63 | **Pause screen**: the top-right button is a pause button (Esc too). Pausing stops the 3D loop; the receipt menu sits on the left and your character on the right, waving or dancing (moves are smooth curves of time; every joint eases toward its pose so moves blend instead of snapping) | Nea’s request: settings → pause / play | `ui/Menus.jsx`, `ui/Showcase.jsx` |
 | 64 | **Sound is made in code** (Web Audio): sound effects, the TV’s three channels and three Mimo lo-fi tracks. Nothing to license or download; one volume slider for everything; room sounds go quiet while paused, music keeps playing | Free, tiny, and no copyright worries | `src/audio/` |
 | 65 | **Your own playlist**: the record player (a starter piece on the desk) plays Mimo lo-fi, **My songs** (music files you pick, kept in this browser’s IndexedDB, never uploaded) or a **Spotify** link through Spotify’s own embed (full songs if signed in to Spotify, 30-second previews otherwise) | We can’t stream Spotify audio ourselves; the embed is the allowed way | `audio/music.js`, `ui/MusicPanel.jsx`, `ui/SpotifyDock.jsx` |
+
+**Professor feedback (Jayme, Dec 2026): back to the original concept.** Too much was going on and players felt lost. Today’s experiments (move-in clean-up, money for buying things, extra rooms) were reverted; character customisation, the pause screen and music stay.
+
+| # | Decision | Why | Where |
+|---|---|---|---|
+| 66 | **One room**: the bedroom only, starting empty. No house map, no doors, no bathroom or kitchen fixtures. Old saves keep their bedroom (save v7) | “I don’t see how a bathroom has anything to do with overconsumption” | `config/rooms.js`, `store.js → toOneRoom` |
+| 67 | **One number: XP.** No money. Intentional items earn XP; unintentional items make a mess. Cleaning costs the XP made in the current level (back to the level start, never down a level) | Clear stakes without punishing players into quitting | `store.js → cleanRoom`, HUD “Your Room is Dirty!” |
+| 68 | **XP bar always visible** top left (level badge, bar, x / y XP), broom under it | “Current progress bar doesn’t show progress” | `ui/HUD.jsx → XpBar` |
+| 69 | **Scan receipt and journal are separate buttons**; journal tabs have icons from the Figma (+, receipt, star, notebook, target) | It wasn’t clear where to scan vs where to write | `ui/HUD.jsx`, `ui/journal/Journal.jsx` |
+| 70 | **Journal entries follow the design**: date, purchase, cost, purchase type (Intentional / Unintentional), journal, notes, XP | Jayme: “show clearly the date, type of purchase, and xp amount” | `Journal.jsx → EntryPage` |
+| 71 | **More ways to earn XP**: first journal page each day +10; goals +10, up to 3 a day; goals are sent with assessments | Keeps the journal useful and rewarding without more systems | `config/progression.js → XP_RULES` |
+| 72 | **Hands-on tutorial**: 2 steps with coach marks on the real buttons (scan a sample receipt → place a piece of furniture), a few words each, skippable, replayable from Help | “A less wordy and more helpful tutorial” | `ui/Tutorial.jsx` |

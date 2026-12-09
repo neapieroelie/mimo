@@ -7,7 +7,7 @@
  */
 
 export const COLLECTIONS = {
-  basics: { name: 'Room basics', blurb: 'What each room comes with.', color: 'oat-milk' },
+  basics: { name: 'Bedroom basics', blurb: 'The everyday pieces.', color: 'oat-milk' },
   plant_corner: { name: 'Plant Corner', blurb: 'Green things that don’t mind a little attention.', color: 'soft-sage' },
   cozy_bedroom: { name: 'Cozy Bedroom', blurb: 'Soft landings and slow mornings.', color: 'rose-milk' },
   spa_day: { name: 'Spa Day', blurb: 'Fluffy towels, calm corners.', color: 'morning-mist' },
