@@ -43,7 +43,7 @@ export default function Menus() {
         </ReceiptCard>
       </div>
       <div className="pause-right" onClick={(e) => e.stopPropagation()}>
-        <Suspense fallback={null}><Showcase key={menu} initial="wave" /></Suspense>
+        <Suspense fallback={null}><Showcase key={menu} /></Suspense>
       </div>
     </div>
   );

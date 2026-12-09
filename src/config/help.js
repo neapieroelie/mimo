@@ -85,7 +85,7 @@ export const FAQ = [
     q: 'How do I pause?',
     a: [
       'Press **Esc** or the pause button (top right). The game stops, your receipt is on the left and you are on the right.',
-      'Tap the moves under your character to make them wave or dance. Clothes are in the catalogue.',
+      'Clothes are in the catalogue.',
     ],
   },
   {

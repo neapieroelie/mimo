@@ -1,6 +1,6 @@
-// The character on the pause / start screen: big, on the right, waving or
-// dancing, wearing your look and outfit. Its own little 3D view.
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+// The character on the pause / start screen: big, on the right, dancing with
+// the capybara, in the original look and your outfit. Its own little 3D view.
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useGLTF, ContactShadows } from '@react-three/drei';
 import { useGame } from '../game/store.js';
@@ -11,12 +11,6 @@ import { rigCharacter } from '../scene/autoRig.js';
 import { applyLook } from '../scene/look.js';
 import { useModel } from '../scene/Model.jsx';
 
-export const MOVES = [
-  { id: 'wave', label: 'Wave' },
-  { id: 'dance', label: 'Dance' },
-  { id: 'twirl', label: 'Twirl' },
-  { id: 'cheer', label: 'Cheer' },
-];
 
 function setMorph(root, key, value) {
   root.traverse((o) => {
@@ -43,16 +37,7 @@ function poseFor(move, k, t) {
   };
   let y = 0;
   let spin = Math.sin(t * 0.45) * 0.1;
-  if (move === 'wave') {
-    const w = Math.sin(k * 6.2); // about once a second
-    // the right arm up and out to the side, the forearm swinging like a wiper
-    P.upperArm_R = [0, 0, -1.85];
-    P.lowerArm_R = [0, 0, -0.15 + w * 0.4];
-    P.spine = [0, 0, -0.05];
-    P.head = [0.02, -0.12, 0.08 + w * 0.02];
-    P.upperArm_L = [0.08, 0, 0.18];
-    spin = -0.12;
-  } else if (move === 'dance') {
+  if (move === 'dance') {
     // a little bop: sway side to side on the beat, elbows bent, fists pumping
     const b = k * Math.PI * 2 * 1.6; // ~96 bpm
     const side = Math.sin(b / 2);
@@ -70,28 +55,6 @@ function poseFor(move, k, t) {
     P.thigh_R = [-0.16 * bounce - 0.12 * Math.max(0, -side), 0, 0];
     P.shin_R = [0.3 * bounce + 0.2 * Math.max(0, -side), 0, 0];
     spin = side * 0.3;
-  } else if (move === 'twirl') {
-    const r = Math.min(1, k / 0.6); // speed up gently
-    spin = (k - 0.3 * r) * 3.4 * r;
-    y = wave01(k * 6.8) * 0.02;
-    P.upperArm_L = [0, 0, 1.25];
-    P.upperArm_R = [0, 0, -1.25];
-    P.lowerArm_L = [0, 0, 0.25];
-    P.lowerArm_R = [0, 0, -0.25];
-    P.head = [-0.12, 0, 0.08];
-  } else if (move === 'cheer') {
-    // hop, hop, arms up in a V
-    const hop = wave01(k * 7);
-    const pump = Math.sin(k * 7) * 0.12;
-    y = Math.pow(hop, 1.5) * 0.07;
-    P.upperArm_L = [-0.15, 0, 1.55 + pump];
-    P.upperArm_R = [-0.15, 0, -1.55 - pump];
-    P.lowerArm_L = [0, 0, 0.45];
-    P.lowerArm_R = [0, 0, -0.45];
-    P.thigh_L = [-0.3 * (1 - hop), 0, 0]; P.shin_L = [0.5 * (1 - hop), 0, 0];
-    P.thigh_R = [-0.3 * (1 - hop), 0, 0]; P.shin_R = [0.5 * (1 - hop), 0, 0];
-    P.head = [-0.12, 0, 0];
-    spin = 0;
   }
   return { pose: P, y, spin };
 }
@@ -167,15 +130,9 @@ function Capy({ move }) {
   return <group ref={ref} position={[0.52, 0, 0.15]} rotation-y={-0.5} scale={1.25}><primitive object={root} /></group>;
 }
 
-/** The showcase, with move buttons underneath. */
-export default function Showcase({ initial = 'wave' }) {
-  const [move, setMove] = useState(initial);
-  // say hello, then dance
-  useEffect(() => {
-    if (initial !== 'wave') return undefined;
-    const id = setTimeout(() => setMove((m) => (m === 'wave' ? 'dance' : m)), 3200);
-    return () => clearTimeout(id);
-  }, [initial]);
+/** The showcase: your character and the capybara, dancing. */
+export default function Showcase() {
+  const move = 'dance';
   return (
     <div className="showcase">
       <div className="showcase-stage">
@@ -189,9 +146,6 @@ export default function Showcase({ initial = 'wave' }) {
           </Suspense>
           <ContactShadows position={[0, 0, 0]} scale={3} blur={2.2} opacity={0.3} far={1.5} />
         </Canvas>
-      </div>
-      <div className="showcase-moves" role="group" aria-label="Make your character move">
-        {MOVES.map((m) => <button key={m.id} className={`move-chip ${move === m.id ? 'on' : ''}`} aria-pressed={move === m.id} onClick={() => setMove(m.id)}>{m.label}</button>)}
       </div>
     </div>
   );
