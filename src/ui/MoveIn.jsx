@@ -1,6 +1,6 @@
 // Move-in day: the first thing a new player does is sort the stuff they moved in
 // with. Also the card for sorting anything (including parcels you bought later).
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { useUI } from './uiStore.js';
 import { useGame } from '../game/store.js';
@@ -11,80 +11,24 @@ import { sfx } from '../audio/engine.js';
 const SOUND = { keep: 'pop', donate: 'hug', sell: 'coin', return: 'coin', fix: 'chime', recycle: 'whoosh' };
 const DONE = { keep: 'Kept', donate: 'Donated', sell: 'Sold', return: 'Returned', fix: 'Fixed', recycle: 'Recycled' };
 
-/**
- * Onboarding: four tiny slides (a picture, a few words) before move-in day starts.
- * Shown once for a new game; "Replay the intro" in Help shows it again.
- */
-const touch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
-const SLIDES = [
-  {
-    art: <div className="ob-art ob-photo"><img src="/onboarding/cozy.jpg" alt="Your character and the capybara in a cozy bedroom" /></div>,
-    title: 'Welcome to Mimo',
-    text: 'A cozy game about buying less and loving what you have.',
-  },
-  {
-    art: touch
-      ? <div className="ob-art"><span className="ob-big">👆</span></div>
-      : <div className="ob-art ob-keys"><span className="ob-keycaps"><kbd>W</kbd><span><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></span><span className="ob-plus">+</span><span className="ob-big">🖱️</span></div>,
-    title: touch ? 'Tap to move' : 'Walk and click',
-    text: touch ? 'Tap the floor to walk. Tap things to use them.' : 'Walk with WASD or the arrows. Click things to use them.',
-  },
-  {
-    art: (
-      <div className="ob-art ob-photo ob-compare">
-        <img src="/onboarding/tidy-messy.jpg" alt="The same room tidy, and then messy" />
-        <span className="ob-tag l">Looked after 😊</span><span className="ob-tag r">Forgotten 😟</span>
-      </div>
-    ),
-    title: 'Your room shows your habits',
-    text: 'Sort your stuff, do your to-dos, skip the sales. Forget, or buy too much, and it gets messy.',
-  },
-  {
-    art: <div className="ob-art"><span className="ob-big">🧾</span><span className="ob-arrow">→</span><span className="ob-big">📓</span></div>,
-    title: 'Bring real life in',
-    text: 'Log your real receipts in the journal. Mimo helps you see if they were worth it.',
-  },
-];
-
-export function Onboarding() {
-  const firstTime = useGame((s) => s.moveIn?.status === 'todo' && !s.moveIn.introSeen);
-  const replay = useUI((s) => s.onboarding);
+/** "Welcome home" card for a brand-new game. */
+export function MoveInIntro() {
+  const show = useGame((s) => s.moveIn?.status === 'todo' && !s.moveIn.introSeen);
   const menu = useUI((s) => s.menu);
-  const [i, setI] = useState(0);
-  const show = (firstTime || replay) && !menu;
-  const last = i === SLIDES.length - 1;
-  const finish = () => {
-    sfx('pop');
-    if (firstTime) useGame.getState().seeMoveInIntro();
-    useUI.getState().setOnboarding(false);
-    setI(0);
-  };
-  const next = () => { sfx('click'); if (last) finish(); else setI(i + 1); };
-  useEffect(() => {
-    if (!show) return undefined;
-    const onKey = (e) => {
-      if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); next(); }
-      else if (e.key === 'ArrowLeft' && i > 0) { e.stopPropagation(); setI(i - 1); }
-      else if (e.key === 'Escape') { e.stopPropagation(); finish(); }
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!show) return null;
-  const slide = SLIDES[i];
+  if (!show || menu) return null;
+  const n = MOVE_IN_STUFF.length;
   return (
-    <div className="loop-layer" role="dialog" aria-modal="true" aria-labelledby="ob-title">
-      <div className="loop-card ob-card" key={i}>
-        {slide.art}
-        <h2 id="ob-title">{slide.title}</h2>
-        <p>{slide.text}</p>
-        <div className="ob-dots" aria-label={`Step ${i + 1} of ${SLIDES.length}`}>
-          {SLIDES.map((_, k) => <button key={k} className={k === i ? 'on' : ''} onClick={() => setI(k)} aria-label={`Step ${k + 1}`} />)}
-        </div>
-        <button className="btn btn-primary loop-cta" autoFocus onClick={next}>
-          {last ? (firstTime ? 'Start: sort your stuff' : 'Let’s play') : 'Next'}
-        </button>
-        <button className={`link-btn ob-skip ${last ? 'hide' : ''}`} onClick={finish} tabIndex={last ? -1 : 0}>Skip</button>
+    <div className="loop-layer" role="dialog" aria-modal="true" aria-labelledby="movein-title">
+      <div className="loop-card intro">
+        <p className="loop-kicker">Move-in day</p>
+        <h2 id="movein-title">Welcome home. You brought <em>everything.</em></h2>
+        <p>Shoes still in the box. The hoodie you bought in two colours. A bag you forgot you had. {n} things you never really use are sitting on your floor.</p>
+        <p><b>Mimo is a game about buying less and loving what you have.</b> Before you settle in, decide what each thing is worth to you.</p>
+        <ul className="loop-how">
+          <li><span className="tag-dot">?</span> Click the things with a <b>?</b> above them</li>
+          <li><span className="tag-dot">✓</span> Keep, donate, sell, fix or recycle each one. There’s no wrong answer.</li>
+        </ul>
+        <button className="btn btn-primary loop-cta" autoFocus onClick={() => { sfx('pop'); useGame.getState().seeMoveInIntro(); }}>Start sorting</button>
       </div>
     </div>
   );

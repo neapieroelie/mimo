@@ -44,7 +44,7 @@ export default function HUD() {
       const u = useUI.getState();
       const mi = useGame.getState().moveIn;
       const busyNow = u.menu || u.panel || u.placement || u.selectedUid || u.tidyOpen || u.view === 'eyes' || u.levelUps.length || document.fullscreenElement
-        || u.sorting || u.moveInSummary || u.onboarding || (u.tempt && u.tempt.phase !== 'buzz') || (mi?.status === 'todo' && !mi.introSeen);
+        || u.sorting || u.moveInSummary || (u.tempt && u.tempt.phase !== 'buzz') || (mi?.status === 'todo' && !mi.introSeen);
       if (!busyNow) setTimeout(() => { const v = useUI.getState(); if (!v.menu && !v.panel) v.openMenu('settings'); }, 0);
     };
     window.addEventListener('keydown', onKey, true);

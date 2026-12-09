@@ -23,7 +23,7 @@ export function HelpPanel() {
         </header>
         <div className="sheet-body stack-lg">
           <p className="small muted help-lead">
-            {WHAT_IS_MIMO.lead} <button className="link-btn" onClick={openWhat}>What is Mimo?</button> · <button className="link-btn" onClick={() => useUI.getState().setOnboarding(true)}>Replay the intro</button>
+            {WHAT_IS_MIMO.lead} <button className="link-btn" onClick={openWhat}>What is Mimo?</button>
           </p>
           <section className="stack" aria-label="Questions">
             {FAQ.map((f, i) => (

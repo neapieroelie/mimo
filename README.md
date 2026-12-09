@@ -140,7 +140,6 @@ run the want-vs-need test set: `node --env-file=.env tools/run-evals.mjs`.
 
 ## 3a. The everyday game (move-in day & temptations)
 
-- **Onboarding**: a new game opens with four quick slides (what Mimo is, how to move, your room shows your habits, log real receipts), then goes straight into move-in day. Replay it from Help (“Replay the intro”).
 - **Move-in day**: a new game starts with 9 things you own but never use on the bedroom floor (shoes still in the box, the hoodie bought twice…). Each has a **?** above it. Click one to **keep, donate, sell, fix or recycle** it. Finishing gives a bonus and a summary. Saves from before this update skip it.
 - **Temptations**: every minute or two of play your in-game phone buzzes with a pretend offer that uses a real sales trick (fake countdown, “only 2 left”, buy now pay later, free-shipping threshold, influencer haul…). **Buy** it (a parcel lands on your floor to sort), **wishlist** it (Mimo asks “still want it?” after a 2-minute cooling-off) or **skip** it. Then Mimo names the trick.
 - **Savings jar** (top left): pretend money you didn’t spend (skipped, let go, sold, returned) and what you spent. It also holds your wishlist and the setting for how often temptations come (often / sometimes / off).
