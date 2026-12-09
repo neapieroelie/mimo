@@ -75,6 +75,12 @@ export const FURNITURE = [
     ['bookshelf', 'Bookshelf', 'office', 'floor', [1, 1]],
     ['drawers', 'Drawer Unit', 'office', 'floor', [1, 1], { surface: { height: 0.7, z: -0.2 } }],
     ['corkboard', 'Corkboard', 'office', 'wall', [1, 1], { wallHeight: 1.4 }],
+    // bedroom, level 1: plain on purpose
+    ['bed', 'Single Bed', 'bedroom', 'floor', [1, 2]],
+    ['desk', 'Plain Desk', 'bedroom', 'floor', [2, 1], { surface: { height: 0.74, z: 0 }, tuck: true }],
+    ['chair', 'Plain Chair', 'bedroom', 'floor', [1, 1], { seat: true }],
+    ['lamp', 'Plain Lamp', 'bedroom', 'decor', [1, 1], { light: { y: 0.36, color: '#fff4e0', intensity: 0.6, distance: 2 } }],
+    ['mug', 'Plain Mug', 'bedroom', 'decor', [1, 1]],
   ].map(([name, label, room, kind, footprint, extra]) => ({
     id: `basic_${name}`, name: label, set: 'basics', room, file: `proc:${name}`, kind, footprint, placeholder: true, ...extra,
   })),
@@ -135,6 +141,10 @@ export const FURNITURE = [
     ['clothes_rack', 'Clothes Rack', 'cozy_bedroom', 'bedroom', 'floor'],
     ['table_lamp', 'Table Lamp', 'cozy_bedroom', 'bedroom', 'decor', { light: { y: 0.33, color: '#ffe2b8', intensity: 0.8, distance: 2.2 } }],
     ['alarm_clock', 'Alarm Clock', 'cozy_bedroom', 'bedroom', 'decor'],
+    ['canopy_bed', 'Canopy Bed', 'cozy_bedroom', 'bedroom', 'floor', { footprint: [2, 2] }],
+    ['jewelry_box', 'Jewellery Box', 'cozy_bedroom', 'bedroom', 'decor'],
+    ['perfume_set', 'Perfume Tray', 'cozy_bedroom', 'bedroom', 'decor'],
+    ['diffuser', 'Reed Diffuser', 'cozy_bedroom', 'bedroom', 'decor'],
     // spa day
     ['towel_ladder', 'Towel Ladder', 'spa_day', 'bathroom', 'floor'],
     ['wall_cabinet', 'Mirror Cabinet', 'spa_day', 'bathroom', 'wall', { wallHeight: 1.85 }],

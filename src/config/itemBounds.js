@@ -2,8 +2,8 @@
 // Each item's real footprint at rotation 0, in metres:
 // [width (x), depth (z), height, centre offset x, centre offset z] from the model's origin.
 export const ITEM_BOUNDS = {
-  basic_nightstand: [0.52, 0.47, 0.5, 0, -0.2],
-  basic_wardrobe: [0.9, 0.59, 2.02, 0, -0.19],
+  basic_nightstand: [0.5, 0.44, 0.52, 0, -0.21],
+  basic_wardrobe: [0.9, 0.58, 1.9, 0, -0.19],
   basic_shower: [0.94, 0.94, 1.88, 0, 0],
   basic_toilet: [0.65, 0.74, 0.76, 0.1, -0.04],
   basic_sink: [0.82, 0.55, 0.93, 0, -0.22],
@@ -28,6 +28,11 @@ export const ITEM_BOUNDS = {
   basic_bookshelf: [0.9, 0.35, 1.6, 0, -0.3],
   basic_drawers: [0.5, 0.52, 0.68, 0, -0.19],
   basic_corkboard: [0.8, 0.06, 0.56, 0, 0.03],
+  basic_bed: [0.96, 1.98, 1, 0, -0.01],
+  basic_desk: [1.4, 0.6, 0.74, 0, 0],
+  basic_chair: [0.42, 0.42, 0.9, 0, 0],
+  basic_lamp: [0.18, 0.18, 0.4, 0, 0],
+  basic_mug: [0.11, 0.08, 0.09, 0.02, 0],
   set01_bean_couch: [2, 1.01, 0.66, 0, 0],
   set01_checkered_rug: [1.9, 1.9, 0.04, 0, 0],
   set01_flower_table: [0.81, 0.84, 0.5, 0.02, 0],
@@ -70,6 +75,10 @@ export const ITEM_BOUNDS = {
   mimo_clothes_rack: [1.05, 0.42, 1.9, 0, 0],
   mimo_table_lamp: [0.26, 0.26, 0.42, 0, 0],
   mimo_alarm_clock: [0.12, 0.05, 0.17, 0, 0],
+  mimo_canopy_bed: [1.5, 2.1, 1.99, 0, 0],
+  mimo_jewelry_box: [0.2, 0.15, 0.2, 0, -0.01],
+  mimo_perfume_set: [0.26, 0.14, 0.17, 0, 0],
+  mimo_diffuser: [0.15, 0.15, 0.32, 0.01, 0],
   mimo_towel_ladder: [0.48, 0.31, 1.53, 0, -0.22],
   mimo_wall_cabinet: [0.5, 0.18, 0.68, 0, 0.09],
   mimo_hamper: [0.44, 0.44, 0.64, 0, 0],

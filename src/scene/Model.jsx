@@ -4,6 +4,7 @@ import { useGLTF } from '@react-three/drei';
 import { resolveAsset } from '../config/assetUrl.js';
 import { buildFixture, isProcedural, procName } from './fixtures.js';
 import { dress } from './dressing.js';
+import { withFinishes } from './textures.js';
 
 function ghostify(root) {
   root.traverse((o) => {
@@ -19,18 +20,18 @@ function ghostify(root) {
 }
 
 /** Placeholder room basics built in code (see fixtures.js). */
-function ProcModel({ file, ghost, itemId: _unused, ...props }) {
+function ProcModel({ file, ghost, itemId, ...props }) {
   const obj = useMemo(() => {
-    const root = buildFixture(procName(file));
+    const root = withFinishes(itemId, buildFixture(procName(file)));
     return ghost ? ghostify(root) : root;
-  }, [file, ghost]);
+  }, [file, ghost, itemId]);
   return <primitive object={obj} {...props} />;
 }
 
-export function useModel(file, { ghost = false, shadows = true } = {}) {
+export function useModel(file, { ghost = false, shadows = true, itemId = null } = {}) {
   const { scene } = useGLTF(resolveAsset(file));
   return useMemo(() => {
-    const root = scene.clone(true);
+    const root = withFinishes(itemId, scene.clone(true));
     root.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = shadows && !ghost;
@@ -49,11 +50,11 @@ export function useModel(file, { ghost = false, shadows = true } = {}) {
       }
     });
     return root;
-  }, [scene, ghost, shadows]);
+  }, [scene, ghost, shadows, itemId]);
 }
 
 function GLBModel({ file, ghost, itemId, ...props }) {
-  const model = useModel(file, { ghost });
+  const model = useModel(file, { ghost, itemId });
   // code-side extras on some team models (e.g. the bed's throw and quilting)
   const obj = useMemo(() => (itemId ? dress(itemId, model, ghost) : model), [model, itemId, ghost]);
   return <primitive object={obj} {...props} />;

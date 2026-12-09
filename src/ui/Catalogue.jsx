@@ -1,41 +1,33 @@
-// Catalogue — Angel's "shop modal" (Figma 120:1515): one page, coloured tab
-// markers down the side, a dashed-rule grid of 146px Warm Linen tiles.
-// Nothing here costs anything: items unlock by level.
+// Catalogue — Angel's "shop modal" (Figma 252:565): a two-page book with a tab
+// per level (lvl 1 … lvl 5) down the side. Mimo is one room, so everything here
+// is for the bedroom: each level is a set (furniture on the left page,
+// accessories on the right). Nothing costs anything: sets unlock by level.
 import { useEffect, useState } from 'react';
-import { Lock, Check, Search, X, Shuffle, Sparkles } from 'lucide-react';
+import { Lock, Check, Sparkles, Shirt } from 'lucide-react';
 import { useGame, houseWhere } from '../game/store.js';
 import { copiesOwned, copiesLeft } from '../game/logic/ownership.js';
-import { COLLECTIONS, BLURBS } from '../config/catalogue.js';
+import { BLURBS } from '../config/catalogue.js';
 import { interactionFor } from '../config/interactions.js';
 import { useUI } from './uiStore.js';
-import { FURNITURE, FURNITURE_SETS, CLOTHING } from '../config/assets.js';
+import { furnitureById, CLOTHING } from '../config/assets.js';
 import { LEVELS } from '../config/progression.js';
-import { roomById } from '../config/rooms.js';
 import { ROOM } from '../config/room.js';
 import { levelForPoints, unlockedAt, requiredLevel } from '../game/logic/progression.js';
 import { thumbnailFor } from '../scene/thumbnails.js';
 import { ShopCard, ICONS } from './brand/Brand.jsx';
 
-export function Thumb({ file, thumb, alt }) {
+export function Thumb({ file, thumb, alt, itemId }) {
   const [src, setSrc] = useState(thumb || null);
   useEffect(() => {
     let alive = true;
-    if (!thumb) thumbnailFor(file).then((u) => alive && setSrc(u));
+    if (!thumb) thumbnailFor(file, { itemId }).then((u) => alive && setSrc(u));
     return () => { alive = false; };
-  }, [file, thumb]);
+  }, [file, thumb, itemId]);
   return src ? <img src={src} alt={alt} /> : <div className="loader-dots" aria-label="Loading preview"><span /><span /><span /></div>;
 }
 
-const TABS = [
-  { id: 'furniture', color: 'rose-milk', label: 'Furniture', test: (f) => f.kind === 'floor' && !f.plant },
-  { id: 'plants', color: 'soft-sage', label: 'Plants', test: (f) => !!f.plant || f.id === 'set02_potted_plant' },
-  { id: 'decor', color: 'honey-butter', label: 'Decor', test: (f) => f.kind === 'decor' && !f.plant && f.id !== 'set02_potted_plant' },
-  { id: 'walls', color: 'morning-mist', label: 'Walls & rugs', test: (f) => (f.kind === 'wall' || f.kind === 'rug') && !f.plant },
-  { id: 'clothing', color: 'lilac-haze', label: 'Clothing' },
-  { id: 'collections', color: 'warm-linen', label: 'Collections' },
-];
-const ITEM_TABS = TABS.filter((t) => t.test);
-const tabOf = (item) => ITEM_TABS.find((t) => t.test(item))?.id;
+const LEVEL_COLORS = ['rose-milk', 'honey-butter', 'soft-sage', 'morning-mist', 'lilac-haze'];
+const ROOMS_IN_GAME = [{ id: 'bedroom', name: 'Bedroom' }]; // more rooms can join later
 
 export default function Catalogue() {
   const tabId = useUI((s) => s.catalogueTab);
@@ -44,39 +36,42 @@ export default function Catalogue() {
   const level = levelForPoints(lifetime);
   const unlocked = unlockedAt(level);
   const close = () => useUI.getState().closePanel();
-  const tab = TABS.find((t) => t.id === tabId) || TABS[0];
-  const [query, setQuery] = useState('');
+  const tabs = [
+    ...LEVELS.map((l, i) => ({
+      id: `lvl${l.level}`, level: l, color: LEVEL_COLORS[i % LEVEL_COLORS.length],
+      label: `Level ${l.level}: ${l.label}${level < l.level ? ' (locked)' : ''}`,
+      icon: <span className="tab-lvl">{level < l.level ? <Lock size={11} aria-hidden /> : null}lvl {l.level}</span>,
+    })),
+    { id: 'clothing', color: 'warm-linen', label: 'Clothing', icon: <Shirt size={18} aria-hidden /> },
+  ];
+  // old tab ids (furniture, decor…) open on your current level
+  const tab = tabs.find((t) => t.id === tabId) || tabs[Math.min(level, LEVELS.length) - 1];
+  const [room, setRoom] = useState('bedroom');
 
   return (
     <div className="book-layer">
       <div className="scrim" onClick={close} />
       <ShopCard
-        steps={TABS}
+        steps={tabs}
         active={tab.id}
         onSelect={setTab}
         onClose={close}
         labelledBy="cat-title"
         header={(
-          <div className="shop-head">
+          <div className="shop-head cat-top">
             <img src={ICONS.cart} alt="" width="30" height="25" />
             <h2 id="cat-title">catalogue</h2>
-            <span className="page-kicker" style={{ fontSize: 14 }}>· {tab.label.toLowerCase()}</span>
-            <p className="xs muted note">Nothing here costs anything. Level up to unlock new pieces. You have one of each.</p>
-            {tab.test && (
-              <div className="cat-tools">
-                <label className="cat-search">
-                  <Search size={15} aria-hidden />
-                  <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find something…" aria-label="Search the catalogue" />
-                  {query && <button type="button" onClick={() => setQuery('')} aria-label="Clear search"><X size={14} /></button>}
-                </label>
-              </div>
-            )}
+            <div className="cat-chips" role="group" aria-label="Room">
+              {ROOMS_IN_GAME.map((r) => (
+                <button key={r.id} className={`cat-chip ${room === r.id ? 'on' : ''}`} aria-pressed={room === r.id} onClick={() => setRoom(r.id)}>{r.name}</button>
+              ))}
+            </div>
+            <span className="xs muted cat-xp">Level {level} · {lifetime} XP</span>
           </div>
         )}
       >
-        {tab.test && <FurnitureTab tab={tab} level={level} unlocked={unlocked} query={query} />}
+        {tab.level && <LevelSet l={tab.level} level={level} lifetime={lifetime} unlocked={unlocked} />}
         {tab.id === 'clothing' && <ClothingTab unlocked={unlocked} />}
-        {tab.id === 'collections' && <CollectionsTab level={level} lifetime={lifetime} unlocked={unlocked} onOpen={(id) => { setQuery(''); setTab(id); }} />}
       </ShopCard>
     </div>
   );
@@ -101,57 +96,41 @@ function useOwnership() {
 
 const place = (item, from = {}) => useUI.getState().startPlacement({ mode: 'new', itemId: item.id, deg: 0, userDeg: 0, pos: [ROOM.cols / 2, ROOM.rows / 2], wall: item.kind === 'wall' ? 'back' : null, along: item.kind === 'wall' ? ROOM.cols / 2 : null, ...from });
 
-function FurnitureTab({ tab, level, unlocked, query }) {
+/** One level's set: furniture on the left page, accessories on the right. */
+function LevelSet({ l, level, lifetime, unlocked }) {
   const { status } = useOwnership();
+  const open = level >= l.level;
   const choose = (item) => {
     const st = status(item);
     if (st.kind === 'free') place(item);
-    else if (st.kind === 'here') { useUI.getState().closePanel(); useUI.getState().select(st.uid); useUI.getState().toast(`Your ${item.name.toLowerCase()} is already in this room`); }
+    else if (st.kind === 'here') { useUI.getState().closePanel(); useUI.getState().select(st.uid); useUI.getState().toast(`Your ${item.name.toLowerCase()} is already in your room`); }
     else place(item, { fromRoom: st.roomId, fromUid: st.uid });
   };
-  const q = query.trim().toLowerCase();
-  // one bedroom: only pieces a level unlocks are in the game
-  const items = FURNITURE.filter((f) => tab.test(f) && requiredLevel(f.id) != null)
-    .filter((f) => !q || `${f.name} ${BLURBS[f.id] || ''} ${COLLECTIONS[f.set]?.name || ''}`.toLowerCase().includes(q));
-  const surprise = () => {
-    const pool = items.filter((f) => unlocked.furniture.has(f.id) && status(f).kind === 'free');
-    if (!pool.length) { useUI.getState().toast('Nothing left to place here: try another tab'); return; }
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    useUI.getState().toast(`How about the ${pick.name.toLowerCase()}?`);
-    place(pick);
+  const page = (title, ids) => {
+    const items = ids.map((id) => furnitureById[id]).filter(Boolean);
+    return (
+      <div className="cat-page">
+        <div className="cat-page-head">
+          <h3>{l.label} Set</h3>
+          <span className="cat-lvl">lvl {l.level}</span>
+        </div>
+        <p className="cat-kind">{title} <span className="xs muted">· {items.length}</span></p>
+        <div className="shop-grid cat-grid">
+          {items.map((item) => <ItemCard key={item.id} item={item} level={level} isUnlocked={unlocked.furniture.has(item.id)} st={unlocked.furniture.has(item.id) ? status(item) : null} onChoose={choose} />)}
+        </div>
+      </div>
+    );
   };
-  const groups = Object.keys(COLLECTIONS)
-    .map((id) => ({ id, ...COLLECTIONS[id], items: items.filter((f) => f.set === id) }))
-    .filter((g) => g.items.length)
-    .map((g) => ({ ...g, items: [...g.items].sort((a, b) => requiredLevel(a.id) - requiredLevel(b.id)) }));
-  if (!groups.length) return <p className="cat-empty">Nothing here{q ? ` for “${query.trim()}”` : ''} yet. Try another tab.</p>;
   return (
     <>
-      <div className="cat-surprise-row">
-        <span className="xs muted">{items.filter((f) => unlocked.furniture.has(f.id)).length} of {items.length} unlocked</span>
-        <button className="btn btn-sm cat-surprise" onClick={surprise}><Shuffle size={15} /> Surprise me</button>
+      <p className="cat-set-blurb small">
+        {l.blurb}{' '}
+        {!open && <span className="cat-locked-note"><Lock size={12} aria-hidden /> Unlocks at level {l.level}: {l.threshold - lifetime} XP to go</span>}
+      </p>
+      <div className="cat-spread">
+        {page('Furniture', l.unlocks)}
+        {page('Accessories', l.accessories || [])}
       </div>
-      {groups.map((g) => {
-        const open = g.items.filter((f) => unlocked.furniture.has(f.id));
-        const out = g.items.filter((f) => status(f).kind !== 'free' || status(f).out > 0).length;
-        return (
-          <section key={g.id} className="cat-group" style={{ '--accent': `var(--${g.color})` }}>
-            <div className="shop-section cat-head">
-              <div>
-                <h3>{g.name}</h3>
-                <p className="xs muted">{g.blurb}</p>
-              </div>
-              <div className="cat-progress" title={`${out} of ${g.items.length} out in your home`}>
-                <span className="xs muted">{open.length < g.items.length ? `${open.length}/${g.items.length} unlocked · ` : ''}{out}/{g.items.length} in your home</span>
-                <span className="bar"><span style={{ width: `${(out / g.items.length) * 100}%` }} /></span>
-              </div>
-            </div>
-            <div className="shop-grid">
-              {g.items.map((item) => <ItemCard key={item.id} item={item} level={level} isUnlocked={unlocked.furniture.has(item.id)} st={unlocked.furniture.has(item.id) ? status(item) : null} onChoose={choose} />)}
-            </div>
-          </section>
-        );
-      })}
     </>
   );
 }
@@ -159,10 +138,10 @@ function FurnitureTab({ tab, level, unlocked, query }) {
 function ItemCard({ item, level, isUnlocked, st, onChoose }) {
   const use = interactionFor(item.id);
   const fresh = isUnlocked && requiredLevel(item.id) === level && level > 1 && st?.kind === 'free' && !st.out;
-  const awayName = st?.kind === 'away' ? roomById[st.roomId]?.name : null;
+  const awayName = st?.kind === 'away' ? 'other room' : null;
   const label = !isUnlocked ? `, locked until level ${requiredLevel(item.id)}`
-    : st.kind === 'free' ? ', place in this room'
-    : st.kind === 'here' ? ', already in this room: show it'
+    : st.kind === 'free' ? ', place in your room'
+    : st.kind === 'here' ? ', already in your room: show it'
     : `, in the ${awayName}: bring it here`;
   const meta = !isUnlocked ? `Unlocks at level ${requiredLevel(item.id)}`
     : st.kind === 'free' ? (st.owned > 1 ? `${st.left} of ${st.owned} to place` : 'Tap to place')
@@ -172,10 +151,10 @@ function ItemCard({ item, level, isUnlocked, st, onChoose }) {
   return (
     <button className={`shop-cell cat-card ${isUnlocked ? '' : 'locked'} ${st && st.kind !== 'free' ? 'owned-out' : ''}`} onClick={() => isUnlocked && onChoose(item)} aria-disabled={!isUnlocked}
       aria-label={`${item.name}${label}`}>
-      <div className="shop-tile"><Thumb file={item.file} thumb={item.thumb} alt="" /></div>
+      <div className="shop-tile"><Thumb file={item.file} thumb={item.thumb} itemId={item.id} alt="" /></div>
       {!isUnlocked && <span className="lock-tag"><Lock size={11} /> Lv {requiredLevel(item.id)}</span>}
       {fresh && <span className="lock-tag new-tag">New</span>}
-      {st?.kind === 'here' && <span className="lock-tag placed-tag"><Check size={11} /> In this room</span>}
+      {st?.kind === 'here' && <span className="lock-tag placed-tag"><Check size={11} /> In your room</span>}
       {st?.kind === 'away' && <span className="lock-tag placed-tag away"><Check size={11} /> In the {awayName}</span>}
       {verb && <span className="use-tag" title={`You can: ${verb.toLowerCase()}`}><Sparkles size={12} aria-hidden /><span className="sr-only">Interactive: {verb}</span></span>}
       <span className="shop-name">{item.name}</span>
@@ -212,50 +191,6 @@ function ClothingTab({ unlocked }) {
           </div>
         </section>
       ))}
-      <p className="xs muted" style={{ marginTop: 16 }}>Accessories: none supplied yet.</p>
     </>
-  );
-}
-
-function CollectionsTab({ level, lifetime, unlocked, onOpen }) {
-  const { status } = useOwnership();
-  const cols = Object.entries(COLLECTIONS).map(([id, c]) => {
-    const items = FURNITURE.filter((f) => f.set === id && requiredLevel(f.id) != null);
-    const open = items.filter((f) => unlocked.furniture.has(f.id)).length;
-    const out = items.filter((f) => { const st = status(f); return st.kind !== 'free' || st.out > 0; }).length;
-    return { id, ...c, items, open, out };
-  }).filter((c) => c.items.length);
-  return (
-    <>
-      <p className="small muted" style={{ margin: '8px 0 12px' }}>Everything you can collect, by theme. Tap one to browse it.</p>
-      <div className="col-grid">
-        {cols.map((c) => (
-          <button key={c.id} className="col-card" style={{ '--accent': `var(--${c.color})` }} onClick={() => onOpen(tabOf(c.items[0]) || 'furniture')}>
-            <div className="col-thumbs">{c.items.slice(0, 4).map((f) => <span key={f.id} className={unlocked.furniture.has(f.id) ? '' : 'locked'}><Thumb file={f.file} thumb={f.thumb} alt="" /></span>)}</div>
-            <b>{c.name}</b>
-            <span className="xs muted">{c.blurb}</span>
-            <span className="bar"><span style={{ width: `${(c.out / c.items.length) * 100}%` }} /></span>
-            <span className="xs">{c.out}/{c.items.length} in your home{c.open < c.items.length ? ` · ${c.items.length - c.open} still locked` : ''}</span>
-          </button>
-        ))}
-      </div>
-      <h3 style={{ margin: '22px 0 6px' }}>Levels</h3>
-      <LevelsTab level={level} lifetime={lifetime} />
-    </>
-  );
-}
-
-function LevelsTab({ level, lifetime }) {
-  return (
-    <div className="stack" style={{ gap: 0, maxWidth: 560 }}>
-      <p className="small muted" style={{ margin: '8px 0 12px' }}>What each level unlocks. You have {lifetime} XP.</p>
-      {LEVELS.map((l) => (
-        <div key={l.level} className="history-row" style={{ cursor: 'default' }}>
-          <span className="xp" style={{ width: 54 }}>Lv {l.level}</span>
-          <span className="grow"><strong>{l.label}</strong><span className="xs muted" style={{ display: 'block' }}>{[l.unlocks.length && `${l.unlocks.length} furniture`, l.clothing?.length && `${l.clothing.length} clothing`, `${l.threshold} XP`].filter(Boolean).join(' · ')}</span></span>
-          {level >= l.level ? <span className="chip intentional"><Check size={12} /> unlocked</span> : <span className="chip"><Lock size={12} /> {l.threshold - lifetime} to go</span>}
-        </div>
-      ))}
-    </div>
   );
 }

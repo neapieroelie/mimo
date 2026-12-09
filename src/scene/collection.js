@@ -219,6 +219,43 @@ const bedroom = {
     k.cyl(0.008, 0.008, 0.14, C.honey, [0, 0.16, 0], { metalness: 0.4 });
     k.cyl(0.08, 0.13, 0.15, '#FFF3DC', [0, 0.27, 0], { emissive: '#FFE2B0', emissiveIntensity: 0.55, name: 'glow' });
   },
+  canopy_bed(k) {
+    // level 5: a four-poster in oak, a linen canopy and a bouclé duvet (finishes.js)
+    const posts = [[-0.72, -1.0], [0.72, -1.0], [-0.72, 1.0], [0.72, 1.0]];
+    posts.forEach(([x, z]) => k.box(0.06, 1.95, 0.06, C.woodDark, [x, 0, z], { r: 0.012 }));
+    [-1.0, 1.0].forEach((z) => k.box(1.5, 0.05, 0.05, C.woodDark, [0, 1.92, z], { r: 0.01 }));
+    [-0.72, 0.72].forEach((x) => k.box(0.05, 0.05, 2.05, C.woodDark, [x, 1.92, 0], { r: 0.01 }));
+    k.box(1.5, 0.26, 2.06, C.woodDark, [0, 0.12, 0], { r: 0.03 });
+    k.box(1.46, 0.6, 0.08, C.woodDark, [0, 0.3, -1.0], { r: 0.03 });
+    k.box(1.4, 0.2, 1.96, C.porcelain, [0, 0.38, 0], { r: 0.05 });
+    k.box(1.46, 0.08, 1.4, '#EFE6DA', [0, 0.56, 0.28], { r: 0.04 });
+    k.box(1.3, 0.04, 0.34, C.sage, [0, 0.62, 0.72], { r: 0.02 });
+    [[-0.34, C.oat], [0.34, C.oat], [-0.18, C.rose], [0.2, C.sage]].forEach(([x, c], i) => k.box(i < 2 ? 0.52 : 0.36, i < 2 ? 0.32 : 0.26, 0.12, c, [x, 0.58, i < 2 ? -0.82 : -0.68], { r: 0.06, rx: -0.2 }));
+    // linen drapes tied at the posts, and a sheer canopy on top
+    posts.forEach(([x, z]) => k.box(0.16, 1.35, 0.1, C.linen, [x + (x < 0 ? 0.08 : -0.08), 0.55, z], { r: 0.04 }));
+    k.box(1.5, 0.02, 2.05, C.linen, [0, 1.97, 0], { r: 0.008 });
+  },
+  jewelry_box(k) {
+    k.box(0.2, 0.07, 0.13, C.woodDark, [0, 0, 0], { r: 0.012 });
+    k.box(0.2, 0.012, 0.13, C.rose, [0, 0.07, 0], { r: 0.004 });
+    const lid = k.group([0, 0.075, -0.065]);
+    lid.rotation.x = -1.1;
+    k.box(0.2, 0.02, 0.13, C.woodDark, [0, 0, 0.065], { r: 0.008, parent: lid });
+    k.box(0.17, 0.004, 0.1, '#E3EDF1', [0, 0.02, 0.065], { metalness: 0.5, roughness: 0.1, parent: lid });
+    [[-0.05, C.honey], [0.03, C.porcelain], [0.06, C.lilac]].forEach(([x, c]) => k.ball(0.012, c, [x, 0.078, 0.02], { metalness: 0.4, roughness: 0.3 }));
+  },
+  perfume_set(k) {
+    k.box(0.26, 0.012, 0.14, C.honey, [0, 0, 0], { r: 0.006, metalness: 0.5, roughness: 0.3 });
+    [[-0.07, 0.035, 0.1, C.blush], [0.02, 0.028, 0.13, C.lilac], [0.09, 0.022, 0.08, C.honey]].forEach(([x, r, h, c]) => {
+      k.cyl(r, r, h, c, [x, 0.012, 0], { opacity: 0.75, roughness: 0.1 });
+      k.cyl(r * 0.45, r * 0.45, 0.025, C.honey, [x, 0.012 + h, 0], { metalness: 0.6, roughness: 0.3 });
+    });
+  },
+  diffuser(k) {
+    k.cyl(0.05, 0.06, 0.1, C.porcelain, [0, 0, 0], { seg: 24, roughness: 0.3 });
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; k.rod([Math.sin(a) * 0.01, 0.09, Math.cos(a) * 0.01], [Math.sin(a) * 0.07, 0.32, Math.cos(a) * 0.07], 0.003, C.woodDark); }
+    k.ball(0.02, C.lilac, [0.07, 0, 0.05], { sy: 0.5 });
+  },
   alarm_clock(k) {
     k.cyl(0.055, 0.055, 0.04, C.mist, [0, 0.025, 0], { rx: Math.PI / 2, seg: 24 });
     k.cyl(0.045, 0.045, 0.004, C.porcelain, [0, 0.035, 0.022], { rx: Math.PI / 2, seg: 24 });

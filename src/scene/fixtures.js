@@ -7,8 +7,11 @@
 // An item uses one with `file: 'proc:<name>'` in src/config/assets.js.
 import * as THREE from 'three';
 
-import { C, CHROME, Kit } from './kit.js';
+import { C, CHROME, Kit, mat } from './kit.js';
 import { COLLECTION } from './collection.js';
+
+/** Level 1's plain palette (greys and whites, no Mimo pastels). */
+const PLAIN = { white: '#ECEBE7', light: '#E2E1DC', grey: '#BDBCB7', blanket: '#A7ABAE', metal: '#9C9A96' };
 
 const BUILDERS = {
   /* ── Bathroom ─────────────────────────────────────── */
@@ -205,19 +208,52 @@ const BUILDERS = {
     });
   },
 
-  /* ── Bedroom ──────────────────────────────────────── */
+  /* ── Bedroom: level 1, plain on purpose ───────────── */
+  // Flat greys and whites, square edges, nothing extra: the room you start with.
+  // Later levels get cuter (team sets) and then textured (finishes.js).
   nightstand(k) {
     const z = -0.22;
-    k.box(0.52, 0.5, 0.44, '#E9D6D2', [0, 0.02, z], { r: 0.04 });
-    k.box(0.44, 0.18, 0.01, '#F2E5E2', [0, 0.26, z + 0.22], { r: 0.01 });
-    k.ball(0.02, C.honey, [0, 0.33, z + 0.23], { metalness: 0.3 });
+    k.box(0.5, 0.5, 0.42, PLAIN.white, [0, 0.02, z], { r: 0.006 });
+    k.box(0.44, 0.18, 0.006, PLAIN.light, [0, 0.27, z + 0.212], { r: 0.003 });
+    k.box(0.1, 0.012, 0.015, PLAIN.metal, [0, 0.4, z + 0.22], CHROME);
+    [[-0.22, -0.18], [0.22, -0.18], [-0.22, 0.18], [0.22, 0.18]].forEach(([x, zz]) => k.box(0.03, 0.02, 0.03, PLAIN.grey, [x, 0, z + zz], { r: 0.002 }));
   },
   wardrobe(k) {
     const z = -0.2;
-    [[-0.38, -0.4], [0.38, -0.4], [-0.38, 0.0], [0.38, 0.0]].forEach(([x, zz]) => k.cyl(0.025, 0.02, 0.05, C.woodDark, [x, 0, zz]));
-    k.box(0.9, 1.75, 0.56, C.oat, [0, 0.05, z], { r: 0.04 });
-    [-0.215, 0.215].forEach((x) => { k.box(0.4, 1.58, 0.012, '#EBDAD6', [x, 0.13, z + 0.28], { r: 0.02 }); k.ball(0.02, C.honey, [x + (x < 0 ? 0.15 : -0.15), 0.95, z + 0.29], { metalness: 0.3 }); });
-    k.box(0.4, 0.22, 0.32, C.rose, [0.15, 1.8, z], { r: 0.03 });
+    k.box(0.9, 1.9, 0.56, PLAIN.white, [0, 0.02, z], { r: 0.006 });
+    [-0.222, 0.222].forEach((x) => { k.box(0.43, 1.82, 0.008, PLAIN.light, [x, 0.06, z + 0.282], { r: 0.003 }); k.box(0.012, 0.18, 0.015, PLAIN.metal, [x + (x < 0 ? 0.18 : -0.18), 0.95, z + 0.29], CHROME); });
+  },
+  bed(k) {
+    // a plain single bed: metal frame, white sheet, grey blanket, one pillow
+    [[-0.46, -0.96], [0.46, -0.96], [-0.46, 0.96], [0.46, 0.96]].forEach(([x, z]) => k.box(0.04, 0.3, 0.04, PLAIN.metal, [x, 0, z], { r: 0.004, ...CHROME }));
+    k.box(0.96, 0.05, 1.96, PLAIN.grey, [0, 0.25, 0], { r: 0.004 });
+    k.box(0.9, 0.16, 1.9, PLAIN.white, [0, 0.3, 0], { r: 0.02 });
+    k.box(0.92, 0.03, 1.3, PLAIN.blanket, [0, 0.44, 0.3], { r: 0.012 });
+    k.box(0.6, 0.09, 0.32, PLAIN.white, [0, 0.46, -0.74], { r: 0.035 });
+    k.box(0.96, 0.75, 0.04, PLAIN.metal, [0, 0.25, -0.98], { r: 0.006, ...CHROME });
+  },
+  desk(k) {
+    [[-0.66, -0.26], [0.66, -0.26], [-0.66, 0.26], [0.66, 0.26]].forEach(([x, z]) => k.box(0.04, 0.71, 0.04, PLAIN.metal, [x, 0, z], { r: 0.004, ...CHROME }));
+    k.box(1.4, 0.03, 0.6, PLAIN.white, [0, 0.71, 0], { r: 0.004 });
+  },
+  chair(k) {
+    [[-0.19, -0.18], [0.19, -0.18], [-0.19, 0.18], [0.19, 0.18]].forEach(([x, z]) => k.box(0.03, 0.44, 0.03, PLAIN.metal, [x, 0, z], { r: 0.003, ...CHROME }));
+    k.box(0.42, 0.04, 0.42, PLAIN.grey, [0, 0.44, 0], { r: 0.006 });
+    [-0.19, 0.19].forEach((x) => k.box(0.03, 0.42, 0.03, PLAIN.metal, [x, 0.48, -0.19], { r: 0.003, ...CHROME }));
+    k.box(0.42, 0.2, 0.025, PLAIN.grey, [0, 0.68, -0.2], { r: 0.006 });
+  },
+  lamp(k) {
+    k.box(0.14, 0.02, 0.14, PLAIN.grey, [0, 0, 0], { r: 0.004 });
+    k.cyl(0.008, 0.008, 0.3, PLAIN.metal, [0, 0.02, 0], CHROME);
+    k.cyl(0.06, 0.09, 0.1, PLAIN.white, [0, 0.3, 0], { emissive: '#FFF4E0', emissiveIntensity: 0.4, name: 'glow' });
+  },
+  mug(k) {
+    k.cyl(0.04, 0.04, 0.09, PLAIN.white, [0, 0, 0], { seg: 20 });
+    k.cyl(0.035, 0.035, 0.002, '#6F5E4E', [0, 0.08, 0], { seg: 20 });
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.007, 8, 16, Math.PI), mat(PLAIN.white));
+    handle.rotation.z = -Math.PI / 2;
+    handle.position.set(0.04, 0.045, 0);
+    k.add(handle);
   },
 };
 

@@ -22,10 +22,13 @@ const seats = (top, ...spots) => ({ kind: 'sit', label: 'Sit down', top, seats: 
 export const INTERACTIONS = {
   // ── bounce ──
   set02_fluffy_bed: { kind: 'bounce', label: 'Jump on the bed', top: 0.62, spot: [0, 0.15] },
+  basic_bed: { kind: 'bounce', label: 'Jump on the bed', top: 0.47, spot: [0, 0.15] },
+  mimo_canopy_bed: { kind: 'bounce', label: 'Jump on the bed', top: 0.64, spot: [0, 0.2] },
 
   // ── sit ──
   basic_sofa: seats(0.54, [-0.42, 0.14], [0.42, 0.14]),
   basic_armchair: seats(0.54, [0, 0.14]),
+  basic_chair: seats(0.48, [0, 0.02]),
   set01_bean_couch: seats(0.42, [-0.45, 0.1], [0.45, 0.1]),
   set03_l_couch: seats(0.46, [-0.35, -0.22], [0.35, -0.22]),
   set02_rabbit_chair: seats(0.47, [0, 0.04]),
@@ -62,6 +65,7 @@ export const INTERACTIONS = {
   mimo_pouf: seats(0.38, [0, 0]),
   mimo_bar_stool: seats(0.68, [0, 0]),
   mimo_table_lamp: lamp(),
+  basic_lamp: lamp(),
   mimo_arc_lamp: lamp(),
   mimo_desk_lamp: lamp(),
   mimo_string_lights: lamp(['Switch on the lights', 'Switch off the lights']),

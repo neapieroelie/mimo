@@ -73,10 +73,16 @@ test('clutter never lands in a doorway, in any room', () => {
   }
 });
 
-test('levels unlock bedroom furniture, and no bathroom or kitchen fixtures', async () => {
+test('five bedroom levels: plain basics first, more accessories every level, no bathroom or kitchen fixtures', async () => {
   const { unlockedAt, requiredLevel } = await import('../src/game/logic/progression.js');
-  assert.ok(unlockedAt(1).furniture.has('basic_wardrobe'));
-  assert.ok(unlockedAt(1).furniture.has('set02_fluffy_bed'));
-  for (const id of ['basic_toilet', 'basic_shower', 'basic_bathtub', 'basic_stove', 'basic_fridge', 'basic_kitchen_sink']) assert.equal(requiredLevel(id), null, id);
-  assert.ok(LEVELS.slice(1).every((l) => l.unlocks.length >= 5), 'every level brings something to decorate with');
+  assert.equal(LEVELS.length, 5);
+  for (const id of ['basic_bed', 'basic_desk', 'basic_chair', 'basic_wardrobe']) assert.equal(requiredLevel(id), 1, id);
+  assert.equal(requiredLevel('set02_fluffy_bed'), 2, 'the cute bed comes after the plain one');
+  assert.ok(unlockedAt(1).furniture.has('basic_bed'));
+  for (const id of ['basic_toilet', 'basic_shower', 'basic_bathtub', 'basic_stove', 'basic_fridge', 'basic_kitchen_sink', 'set03_l_couch']) assert.equal(requiredLevel(id), null, id);
+  const acc = LEVELS.map((l) => l.accessories.length);
+  assert.ok(acc.every((n, i) => i === 0 || n > acc[i - 1]), `accessories grow each level: ${acc}`);
+  assert.ok(LEVELS.every((l) => l.unlocks.length >= 5), 'every level brings furniture');
+  const all = LEVELS.flatMap((l) => [...l.unlocks, ...l.accessories]);
+  assert.equal(new Set(all).size, all.length, 'each piece unlocks once');
 });

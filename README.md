@@ -62,13 +62,17 @@ The game follows the original concept (professor feedback, Dec 2026): **one room
     pat the cat, water the plant. Bath bubbles, swaying plants and dust in the air move on their own.
     On/off states are remembered on this device. What each item does: `src/config/interactions.js`.
 
-**Catalogue** (**C**): tabs for Furniture, Plants, Decor, Walls & rugs, Clothing and Collections. Search,
-browse by collection (with how much of it is in your home), or press **Surprise me**. A ✨ on a card means you
-can use it (sit, switch on, water…). **New** marks pieces from your latest level.
-**The Mimo collection**: 40 extra pieces built in code (`src/scene/collection.js`) in six themed collections:
-Plant Corner (monstera, fiddle-leaf fig, snake plant, cactus, orchid, tulips, succulents, hanging pothos, herbs,
-eucalyptus), Cozy Bedroom, Spa Day, Lounge, Kitchen Corner and Study Nook. They unlock across levels 1–5
-(`progression.js`); names, rooms and one-liners are in `src/config/catalogue.js`. Placeholders until the team models them.
+**Catalogue** (**C**): Angel’s two-page book with a tab per level (**lvl 1 … lvl 5**) and a **Bedroom** filter
+(the only room for now). Each level is a set: **furniture** on the left page, **accessories** on the right, and every
+level adds more accessories (3 → 6 → 7 → 8 → 9). The last tab is **Clothing**.
+1. **Bare Basics**: a plain single bed, desk, chair, nightstand and wardrobe in greys and whites.
+2. **Soft & Cute**: the team’s rounded, pastel pieces (fluffy bed, rabbit chair, bear plushie…).
+3. **Cozy Textures**: wood grain, chunky knit, wicker, bouclé and corduroy.
+4. **Lounge & Music**: velvet bean couch, oak console, record player, TV.
+5. **Dream Bedroom**: oak canopy bed with linen drapes, vanity, plants, jewellery box, perfume tray.
+Levels and what they unlock: `src/config/progression.js` (`unlocks` + `accessories`). Textures are drawn in code
+(`src/scene/textures.js`); which piece gets which: `src/config/finishes.js`. Level 1’s plain pieces and the new
+level 5 pieces are built in code (`src/scene/fixtures.js`, `src/scene/collection.js`) until the team models them.
 
 **Help**: the round **?** on the right edge (or the **?** key) opens an FAQ (how to play, moving, furniture,
 using things, eyes view, saving) and the full keyboard list. **J** opens the journal, **C** the catalogue.

@@ -33,13 +33,15 @@ export function basicsFor(l) {
   return [...new Set((room?.basics || []).map((b) => b.itemId))];
 }
 
+/** Everything a level unlocks for the room: its furniture, then its accessories. */
+export const piecesOf = (l) => [...l.unlocks, ...(l.accessories || []), ...basicsFor(l)];
+
 export function unlockedAt(level, levels = LEVELS) {
   const furniture = new Set();
   const clothing = new Set();
   for (const l of levels) {
     if (l.level <= level) {
-      l.unlocks.forEach((id) => furniture.add(id));
-      basicsFor(l).forEach((id) => furniture.add(id));
+      piecesOf(l).forEach((id) => furniture.add(id));
       (l.clothing || []).forEach((id) => clothing.add(id));
     }
   }
@@ -47,7 +49,7 @@ export function unlockedAt(level, levels = LEVELS) {
 }
 
 export function requiredLevel(id, levels = LEVELS) {
-  for (const l of levels) if (l.unlocks.includes(id) || basicsFor(l).includes(id) || (l.clothing || []).includes(id)) return l.level;
+  for (const l of levels) if (piecesOf(l).includes(id) || (l.clothing || []).includes(id)) return l.level;
   return null;
 }
 

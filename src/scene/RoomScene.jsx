@@ -364,7 +364,7 @@ function PlacementLayer() {
       <GridOverlay key={`${ROOM.cols}x${ROOM.rows}`} />
       {t && (
         <group position={t.position} rotation-y={t.rotY}>
-          <Model file={item.file} ghost />
+          <Model file={item.file} itemId={item.id} ghost />
           <FootprintTile item={item} layer={result.placement.layer} color={color} opacity={0.7} />
         </group>
       )}

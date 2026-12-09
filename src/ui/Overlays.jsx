@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { sfx } from '../audio/engine.js';
 import { X, Sparkles, RotateCcw, Plus, Package, DoorOpen } from 'lucide-react';
 import { roomById } from '../config/rooms.js';
-import { basicsFor } from '../game/logic/progression.js';
+import { piecesOf } from '../game/logic/progression.js';
 import { doorsFor } from '../game/logic/rooms.js';
 import { walkToDoor } from '../scene/travel.js';
 import { useGame, SAVE_KEY } from '../game/store.js';
@@ -24,13 +24,13 @@ export function LevelUp() {
   useEffect(() => { if (showing) sfx('chime'); }, [showing, level?.level]);
   if (!showing) return null; // wait until panels and menus close
 
-  const furniture = [...basicsFor(level), ...level.unlocks].map((id) => furnitureById[id]).filter(Boolean);
+  const furniture = piecesOf(level).map((id) => furnitureById[id]).filter(Boolean);
   const clothes = (level.clothing || []).map((id) => clothingById[id]).filter(Boolean);
   const room = level.room && level.level > 1 ? roomById[level.room] : null;
   const done = (openCatalogue) => {
     useUI.getState().shiftLevelUp();
     useGame.getState().markLevelSeen();
-    if (openCatalogue) { useUI.getState().setCatalogueTab('furniture'); useUI.getState().openPanel('catalogue'); }
+    if (openCatalogue) { useUI.getState().setCatalogueTab(`lvl${level.level}`); useUI.getState().openPanel('catalogue'); }
   };
   return (
     <div className="menu-layer">

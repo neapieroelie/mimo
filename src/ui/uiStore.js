@@ -10,7 +10,7 @@ export const useUI = create((set, get) => ({
   menu: SHOW_START_MENU ? 'start' : null,
   menuPage: 'main', // 'main' | 'credits' | 'save'
   volume: (() => { try { return Number(localStorage.getItem('mimo-volume') ?? 70); } catch { return 70; } })(),
-  catalogueTab: 'furniture',
+  catalogueTab: null, // null = your current level
   /** { mode: 'new'|'move', itemId, uid?, rot, cell, wall, result } */
   placement: null,
   selectedUid: null,

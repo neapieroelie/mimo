@@ -33,66 +33,61 @@ export const POINTS = {
 };
 
 /**
- * Levels. `threshold` = lifetime points needed to reach the level.
- * `unlocks` = catalogue item ids (see src/config/assets.js).
+ * Levels. `threshold` = XP needed to reach the level.
+ * `unlocks` = furniture, `accessories` = small decor (both catalogue ids, src/config/assets.js).
  * `clothing` = clothing item ids unlocked at that level.
- * `label` = what the level-up card calls the new set.
- * `room` = the room that opens at that level (see src/config/rooms.js).
+ * `label` = the set's name in the catalogue and on the level-up card.
  */
 export const LEVELS = [
+  // One room (the bedroom) and five levels. Each level is a look:
+  // 1 plain, 2 soft and cute, 3 textured, 4 lounge and music, 5 dream bedroom.
+  // `unlocks` = furniture, `accessories` = small things to style it with (more every level).
   {
     level: 1,
     threshold: 0,
-    label: 'Bedroom basics',
+    label: 'Bare Basics',
+    blurb: 'Plain, grey, and it all works. Make it yours as you grow.',
     room: 'bedroom',
-    unlocks: [
-      'set02_fluffy_bed', 'set02_desk', 'set02_potted_plant', 'basic_nightstand', 'basic_wardrobe',
-      'mimo_table_lamp', 'mimo_alarm_clock', 'mimo_snake_plant',
-    ],
+    unlocks: ['basic_bed', 'basic_desk', 'basic_chair', 'basic_nightstand', 'basic_wardrobe'],
+    accessories: ['basic_lamp', 'basic_mug', 'mimo_alarm_clock'],
     clothing: ['cloth_knit_sweater', 'cloth_wide_pants', 'cloth_round_shoes'],
   },
   {
     level: 2,
     threshold: 40,
-    label: 'Set 1: Soft & Round',
-    unlocks: [
-      'set01_bean_couch', 'set01_checkered_rug', 'set01_flower_table',
-      'set01_paper_ball_light', 'set01_wavy_frame',
-      'mimo_dresser', 'mimo_bed_bench', 'mimo_round_mirror', 'mimo_succulents', 'mimo_orchid', 'mimo_hamper',
-    ],
+    label: 'Soft & Cute',
+    blurb: 'Round edges, pastel colours and a bear to hug.',
+    unlocks: ['set02_fluffy_bed', 'set02_desk', 'set02_rabbit_chair', 'set02_cube_shelf', 'set02_round_rug', 'set01_paper_ball_light'],
+    accessories: ['set02_bear_plushie', 'set02_cat_figurine', 'set02_candle', 'set02_potted_plant', 'mimo_succulents', 'set01_wavy_frame'],
     clothing: ['cloth_tshirt', 'cloth_shorts'],
   },
   {
     level: 3,
     threshold: 100,
-    label: 'Set 2: Cozy Corner',
-    unlocks: [
-      'set02_bear_plushie', 'set02_book_stack', 'set02_candle', 'set02_cat_figurine',
-      'set02_cube_shelf', 'set02_headphones', 'set02_rabbit_chair', 'set02_round_rug',
-      'mimo_bean_bag', 'mimo_pouf', 'mimo_arc_lamp', 'mimo_wall_shelf', 'mimo_art_arches',
-      'mimo_side_table', 'mimo_monstera', 'mimo_tulips', 'mimo_floor_mirror', 'basic_armchair', 'basic_floor_lamp',
-    ],
+    label: 'Cozy Textures',
+    blurb: 'Wood grain, chunky knit, wicker and bouclé.',
+    unlocks: ['mimo_dresser', 'mimo_bed_bench', 'mimo_pouf', 'mimo_bean_bag', 'set01_checkered_rug', 'mimo_hamper', 'mimo_floor_mirror'],
+    accessories: ['set02_book_stack', 'set02_headphones', 'mimo_tulips', 'mimo_art_arches', 'mimo_wall_shelf', 'mimo_snake_plant', 'mimo_table_lamp'],
     clothing: ['cloth_pajama_top', 'cloth_pajama_pants', 'cloth_slippers'],
   },
   {
     level: 4,
     threshold: 180,
-    label: 'Set 3: Lounge & Music',
-    unlocks: [
-      'set03_book_stack', 'set03_coffee_table', 'set03_console_table', 'set03_glass_bulb_lamp',
-      'set03_l_couch', 'set03_tripod_side_table', 'set03_tv', 'set03_record_player',
-      'mimo_wall_clock', 'mimo_hanging_pothos', 'mimo_vanity', 'mimo_low_bookcase', 'mimo_art_waves',
-    ],
+    label: 'Lounge & Music',
+    blurb: 'Velvet, oak and a record player for slow evenings.',
+    unlocks: ['set01_bean_couch', 'set03_console_table', 'set03_tripod_side_table', 'set03_glass_bulb_lamp', 'mimo_low_bookcase', 'basic_bookshelf', 'mimo_arc_lamp'],
+    accessories: ['set03_record_player', 'set03_tv', 'set03_book_stack', 'mimo_wall_clock', 'mimo_hanging_pothos', 'mimo_art_waves', 'mimo_orchid', 'mimo_round_mirror'],
     clothing: [],
   },
   {
     level: 5,
     threshold: 280,
-    label: 'The Study Nook',
-    unlocks: ['mimo_globe', 'mimo_desk_lamp', 'mimo_string_lights', 'mimo_photo_frames', 'mimo_fiddle_leaf', 'mimo_cactus', 'mimo_clothes_rack', 'basic_bookshelf'],
+    label: 'Dream Bedroom',
+    blurb: 'A canopy bed, a vanity and plants everywhere.',
+    unlocks: ['mimo_canopy_bed', 'mimo_vanity', 'mimo_clothes_rack', 'mimo_side_table', 'mimo_monstera', 'mimo_fiddle_leaf'],
+    accessories: ['mimo_string_lights', 'mimo_photo_frames', 'mimo_jewelry_box', 'mimo_perfume_set', 'mimo_diffuser', 'mimo_globe', 'mimo_desk_lamp', 'mimo_eucalyptus', 'mimo_cactus'],
     clothing: [],
   },
-  // Add more levels here as new sets arrive. After the last level the bar shows "Max level".
 ];
 
 /** Furniture in a brand-new room: none. You start in an empty room and decorate it as you level up. */

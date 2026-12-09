@@ -19,7 +19,7 @@ test('levels follow thresholds', () => {
 });
 
 test('config references real assets', () => {
-  for (const l of LEVELS) for (const id of l.unlocks) assert.ok(furnitureById[id], `missing furniture ${id}`);
+  for (const l of LEVELS) for (const id of [...l.unlocks, ...(l.accessories || [])]) assert.ok(furnitureById[id], `missing furniture ${id}`);
   for (const s of STARTING_ROOM) assert.ok(unlockedAt(1).furniture.has(s.itemId), `${s.itemId} not unlocked at level 1`);
 });
 

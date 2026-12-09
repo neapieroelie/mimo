@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { resolveAsset } from '../config/assetUrl.js';
 import { buildFixture, isProcedural, procName } from './fixtures.js';
+import { withFinishes } from './textures.js';
 
 const cache = new Map();
 let renderer, scene, camera, loader;
@@ -25,11 +26,12 @@ function setup() {
   loader = new GLTFLoader();
 }
 
-export function thumbnailFor(file, { angle = Math.PI / 5 } = {}) {
-  if (cache.has(file)) return cache.get(file);
+export function thumbnailFor(file, { angle = Math.PI / 5, itemId = null } = {}) {
+  const key = itemId || file;
+  if (cache.has(key)) return cache.get(key);
   const p = (queue = queue.then(async () => {
     setup();
-    const obj = isProcedural(file) ? buildFixture(procName(file)) : (await loader.loadAsync(resolveAsset(file))).scene;
+    const obj = withFinishes(itemId, isProcedural(file) ? buildFixture(procName(file)) : (await loader.loadAsync(resolveAsset(file))).scene);
     const box = new THREE.Box3().setFromObject(obj);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
@@ -41,9 +43,9 @@ export function thumbnailFor(file, { angle = Math.PI / 5 } = {}) {
     renderer.render(scene, camera);
     const url = renderer.domElement.toDataURL('image/png');
     scene.remove(obj);
-    if (!isProcedural(file)) obj.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); } }); // fixtures share geometry
+    if (!isProcedural(file) && !itemId) obj.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); } }); // fixtures and finished pieces share geometry
     return url;
   }).catch(() => null));
-  cache.set(file, p);
+  cache.set(key, p);
   return p;
 }
