@@ -99,6 +99,8 @@ export function doorwaysFor(roomId) {
       walls.push({ wall: d.wall, from: d.open.from, to: d.open.to });
     }
   }
+  // nothing hangs over a window either
+  for (const w of roomById[roomId]?.windows || []) walls.push({ wall: w.wall, from: w.along - w.width / 2 - 0.08, to: w.along + w.width / 2 + 0.08, kind: 'window' });
   return { rects, walls };
 }
 

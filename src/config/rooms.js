@@ -23,6 +23,8 @@ export const ROOMS = [
     size: [6, 5],
     // Mimo is one room: you start with it empty and decorate it as you unlock furniture.
     basics: [],
+    // a window in the back wall (metres): the sky outside follows the player's clock
+    windows: [{ wall: 'back', along: 4.05, width: 1.3, bottom: 1.0, top: 2.15 }],
     // the original room colours (Honey Butter planks, Oat Milk walls, Rose Milk trim)
     theme: { floor: 'planks', wall: 'dots', floorColor: '#E4D3A5', floorLine: '#d8c493', backWall: '#F7F2EB', leftWall: '#efe6da', trim: '#D6B4B0', accent: '#D6B4B0' },
   },

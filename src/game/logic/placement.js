@@ -86,8 +86,8 @@ export function resolvePlacement(placed, itemId, { pos, deg = 0, wall = null, al
     const half = itemShape(itemId).w / 2;
     const placement = { itemId, layer: 'wall', wall, along: fix(along) };
     if (along - half < 0.02 || along + half > len - 0.02) return { valid: false, reason: 'Outside the wall', placement };
-    const door = (doorways.walls || []).some((s) => s.wall === wall && along + half > s.from && along - half < s.to);
-    if (door) return { valid: false, reason: 'There’s a door here', placement };
+    const door = (doorways.walls || []).find((s) => s.wall === wall && along + half > s.from && along - half < s.to);
+    if (door) return { valid: false, reason: door.kind === 'window' ? 'There’s a window here' : 'There’s a door here', placement };
     const taken = placed.some((p) => p.uid !== ignoreUid && p.layer === 'wall' && p.wall === wall && Math.abs(p.along - along) < half + itemShape(p.itemId).w / 2 - 0.02);
     return { valid: !taken, reason: taken ? 'Something already hangs here' : null, placement };
   }

@@ -9,6 +9,7 @@ import { DOOR, OPEN_PLAN } from '../config/rooms.js';
 import { PLACEHOLDERS } from '../config/assets.js';
 import { Model } from './Model.jsx';
 import { floorTextures, wallMaterial } from './surfaces.js';
+import RoomWindow from './Window.jsx';
 
 /** The floor's colour texture (kept for the open-plan glimpse of the next room). */
 function floorTexture(theme, cols = ROOM.cols, rows = ROOM.rows) {
@@ -76,7 +77,7 @@ function Trim({ wall, cols, rows, color, height = 0.1, cuts = [] }) {
 
 export { floorTexture };
 
-export default function RoomShell({ closed = false, theme, doors = [] }) {
+export default function RoomShell({ closed = false, theme, doors = [], windows = [], sky }) {
   const tex = useMemo(() => floorTextures(theme, ROOM.cols, ROOM.rows), [theme, ROOM.cols, ROOM.rows]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { tex.map.dispose(); tex.bump.dispose(); }, [tex]);
   if (PLACEHOLDERS.roomShell.file) return <Model file={PLACEHOLDERS.roomShell.file} />;
@@ -95,6 +96,7 @@ export default function RoomShell({ closed = false, theme, doors = [] }) {
         cuts.push({ from: d.along - 0.5, to: d.along + 0.5, bottom: 0, top: OPEN_PLAN.openingTop });
       } else if (!full) cuts.push({ from: d.along - gap / 2, to: d.along + gap / 2, bottom: 0, top: height });
     }
+    for (const w of windows.filter((x) => x.wall === wall)) if (w.top < height) cuts.push({ from: w.along - w.width / 2, to: w.along + w.width / 2, bottom: w.bottom, top: w.top });
     const side = wall === 'left' || wall === 'right';
     return { wall, height, cuts, color: side ? theme.leftWall : theme.backWall, emissive: side ? 0.26 : 0.32 };
   });
@@ -117,6 +119,7 @@ export default function RoomShell({ closed = false, theme, doors = [] }) {
             : <Trim wall={w.wall} cols={cols} rows={rows} color={theme.trim} cuts={w.cuts} height={0.02} />}
         </group>
       ))}
+      {sky && windows.map((w, i) => <RoomWindow key={i} {...w} cols={cols} rows={rows} t={t} trim={theme.trim} sky={sky} />)}
       {/* eyes view: a ceiling */}
       {closed && (
         <mesh position={[0, h + t / 2, 0]}>

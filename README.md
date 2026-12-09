@@ -74,6 +74,12 @@ Levels and what they unlock: `src/config/progression.js` (`unlocks` + `accessori
 (`src/scene/textures.js`); which piece gets which: `src/config/finishes.js`. Level 1’s plain pieces and the new
 level 5 pieces are built in code (`src/scene/fixtures.js`, `src/scene/collection.js`) until the team models them.
 
+**Window**: the bedroom has a window in the back wall with a little world outside (sky, sun or moon, drifting
+clouds, hills and trees, birds flying by in the day, stars and fireflies at night). It follows **the player’s own
+clock**, so it’s day, sunset or night where they are, and the room’s light softens at night (lamps matter more).
+Add `?hour=21` to the address to show any time of day (handy for demos). Code: `src/scene/Window.jsx`,
+`src/game/logic/daylight.js`; where the window sits: `src/config/rooms.js → windows`.
+
 **Help**: the round **?** on the right edge (or the **?** key) opens an FAQ (how to play, moving, furniture,
 using things, eyes view, saving) and the full keyboard list. **J** opens the journal, **C** the catalogue.
 

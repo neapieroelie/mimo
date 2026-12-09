@@ -13,6 +13,8 @@ import { placementTransform, cellToWorld } from './transforms.js';
 import OpenPlan from './OpenPlan.jsx';
 import { Model, useModel } from './Model.jsx';
 import RoomShell from './RoomShell.jsx';
+import { useDaylight } from './Window.jsx';
+import { roomLight } from '../game/logic/daylight.js';
 import Doors from './Doors.jsx';
 import { roomById } from '../config/rooms.js';
 import { doorwaysFor, doorsFor, roomObstacles } from '../game/logic/rooms.js';
@@ -34,6 +36,7 @@ export default function RoomScene() {
   const currentRoom = useGame((s) => s.currentRoom);
   // paused: the room stops (and stops using the graphics card) until you resume
   const paused = useUI((s) => s.menu === 'settings');
+  const sky = useDaylight(); // the player's own time of day
   return (
     <Canvas
       frameloop={paused ? 'never' : 'always'}
@@ -46,10 +49,10 @@ export default function RoomScene() {
     >
       <color attach="background" args={[ROOM.colors.background]} />
       <fog attach="fog" args={[ROOM.colors.background, 22, 40]} />
-      <Lights />
+      <Lights sky={sky} />
       <ResponsiveCamera eyes={eyes} />
       <Suspense fallback={null}>
-        <RoomShell closed={eyes} theme={roomById[currentRoom].theme} doors={doorsFor(currentRoom)} />
+        <RoomShell closed={eyes} theme={roomById[currentRoom].theme} doors={doorsFor(currentRoom)} windows={roomById[currentRoom].windows || []} sky={sky} />
         <Doors />
         <OpenPlan />
         <PlacedItems />
@@ -93,14 +96,16 @@ function ResponsiveCamera({ eyes }) {
   return null;
 }
 
-function Lights() {
+/** The room's light follows the time of day: bright by day, softer and cooler at night (lamps matter more). */
+function Lights({ sky }) {
+  const l = roomLight(sky);
   return (
     <>
-      <hemisphereLight args={['#fff6ea', '#d9c8a8', 1.1]} />
+      <hemisphereLight args={['#fff6ea', '#d9c8a8', l.ambient]} />
       <directionalLight
         position={[5, 9, 6]}
-        intensity={1.6}
-        color="#fff1dd"
+        intensity={l.sun}
+        color={l.sunColor}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}
