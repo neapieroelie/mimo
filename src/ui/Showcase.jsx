@@ -5,7 +5,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { useGLTF, ContactShadows } from '@react-three/drei';
 import { useGame } from '../game/store.js';
 import { CHARACTER, CLOTHING, PET } from '../config/assets.js';
-import { FACES } from '../config/look.js';
+import { FACES, DEFAULT_LOOK } from '../config/look.js';
 import { resolveAsset } from '../config/assetUrl.js';
 import { rigCharacter } from '../scene/autoRig.js';
 import { applyLook } from '../scene/look.js';
@@ -98,7 +98,7 @@ function poseFor(move, k, t) {
 
 function Dancer({ move }) {
   const outfit = useGame((s) => s.outfit);
-  const look = useGame((s) => s.look);
+  const look = DEFAULT_LOOK; // the original character (no customising)
   const { scene: base } = useGLTF(resolveAsset(CHARACTER.base));
   const clothes = useGLTF(CLOTHING.map((c) => resolveAsset(c.file)));
   const rig = useMemo(() => {

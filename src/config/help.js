@@ -82,10 +82,10 @@ export const FAQ = [
     ],
   },
   {
-    q: 'How do I pause or change how I look?',
+    q: 'How do I pause?',
     a: [
       'Press **Esc** or the pause button (top right). The game stops, your receipt is on the left and you are on the right.',
-      'Choose **Customise me** for skin tone, hair, hair colour, face and extras like glasses. Tap the moves under your character to make them wave or dance.',
+      'Tap the moves under your character to make them wave or dance. Clothes are in the catalogue.',
     ],
   },
   {

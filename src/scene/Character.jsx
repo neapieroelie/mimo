@@ -15,7 +15,7 @@ import { MOVE, blockedSet, moveWithCollision, isFree, nearestFreePoint, stepJump
 import { resolveAsset } from '../config/assetUrl.js';
 import { rigCharacter } from './autoRig.js';
 import { applyLook } from './look.js';
-import { FACES } from '../config/look.js';
+import { FACES, DEFAULT_LOOK } from '../config/look.js';
 import { useModel } from './Model.jsx';
 import { actor } from './actorState.js';
 import { sfx } from '../audio/engine.js';
@@ -159,7 +159,7 @@ function runScript(dt, a, hipH, placed) {
 export default function Character() {
   useKeyboard();
   const outfit = useGame((s) => s.outfit);
-  const look = useGame((s) => s.look);
+  const look = DEFAULT_LOOK; // the original character (no customising)
   const placed = useGame((s) => s.placed);
   const clutterCount = useGame((s) => s.clutter.length);
   const condition = conditionFor(clutterCount).id;
