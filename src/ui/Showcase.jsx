@@ -44,10 +44,10 @@ function poseFor(move, k, t) {
   let y = 0;
   let spin = Math.sin(t * 0.45) * 0.1;
   if (move === 'wave') {
-    const w = Math.sin(k * 6.2); // about once a second
+    const w = Math.sin(k * 4.6); // a relaxed wave, a bit under once a second
     // the right arm up and out to the side, the forearm swinging like a wiper
-    P.upperArm_R = [0, 0, -1.85];
-    P.lowerArm_R = [0, 0, -0.15 + w * 0.4];
+    P.upperArm_R = [0, 0, -1.6];
+    P.lowerArm_R = [0, 0, -0.35 + w * 0.35];
     P.spine = [0, 0, -0.05];
     P.head = [0.02, -0.12, 0.08 + w * 0.02];
     P.upperArm_L = [0.08, 0, 0.18];
@@ -127,7 +127,7 @@ function Dancer({ move }) {
     if (s.last !== move) { s.t0 = t; s.last = move; }
     const { pose, y, spin } = poseFor(move, t - s.t0, t);
     // every joint eases toward its pose, so moves blend instead of snapping
-    const ease = 1 - Math.exp(-dt * 7);
+    const ease = 1 - Math.exp(-dt * 5); // softer: moves glide into each other
     for (const [name, b] of Object.entries(B)) {
       const want = pose[name] || ZERO;
       const cur = s.pose[name] || (s.pose[name] = [0, 0, 0]);

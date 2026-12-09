@@ -98,6 +98,103 @@ export function weightsFor(p, n) {
   return top.map(([bone, v]) => [IDX[bone], v / sum]);
 }
 
+/**
+ * The rule above decides "arm" or "body" per vertex, so at the armpit a vertex
+ * that follows the arm can sit right next to one that stays with the body. When
+ * the arm goes up, the triangles between them stretch into thin strings. Here
+ * the weights around the armpits are blended with their neighbours' a few times,
+ * so the change from body to arm is spread over several rows of the mesh and
+ * the sleeve and side stretch smoothly, like fabric.
+ */
+const ARMPIT = { iterations: 12, radius: 0.07 };
+const SEAM = { from: (s) => new THREE.Vector3(s * 0.1, 0.49, 0), to: (s) => new THREE.Vector3(s * 0.145, 0.31, 0) };
+function smoothArmpits(geom, matrix, si, sw) {
+  const pos = geom.attributes.position;
+  const index = geom.index?.array;
+  if (!index) return;
+  const n = pos.count, B = BONE_NAMES.length;
+  const p = new THREE.Vector3();
+  const pts = Array.from({ length: n }, (_, i) => p.fromBufferAttribute(pos, i).applyMatrix4(matrix).clone());
+  // vertices at the same spot (UV seams) count as one
+  const key = (v) => `${Math.round(v.x * 2000)},${Math.round(v.y * 2000)},${Math.round(v.z * 2000)}`;
+  const weld = new Map();
+  const id = new Int32Array(n);
+  pts.forEach((v, i) => { const k = key(v); if (!weld.has(k)) weld.set(k, weld.size); id[i] = weld.get(k); });
+  const m = weld.size;
+  // dense weights per welded vertex
+  const W = new Float32Array(m * B);
+  const count = new Float32Array(m);
+  for (let i = 0; i < n; i++) {
+    if (count[id[i]]) continue;
+    count[id[i]] = 1;
+    for (let k = 0; k < 4; k++) W[id[i] * B + si[i * 4 + k]] += sw[i * 4 + k];
+  }
+  // neighbours
+  const nb = Array.from({ length: m }, () => new Set());
+  for (let t = 0; t < index.length; t += 3) {
+    const a = id[index[t]], b = id[index[t + 1]], c = id[index[t + 2]];
+    nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b);
+  }
+  // the armpit zone: around each shoulder, a bit below it (not the hands, head or legs)
+  const centre = new Float32Array(m * 3);
+  pts.forEach((v, i) => { centre[id[i] * 3] = v.x; centre[id[i] * 3 + 1] = v.y; centre[id[i] * 3 + 2] = v.z; });
+  const zone = new Float32Array(m);
+  for (let j = 0; j < m; j++) {
+    const x = centre[j * 3], y = centre[j * 3 + 1], z = centre[j * 3 + 2];
+    // the armpit and the seam down the inside of the sleeve, where sleeve and side are one surface
+    const sx = x >= 0 ? 1 : -1;
+    const a = SEAM.from(sx), c = SEAM.to(sx);
+    const ac = c.clone().sub(a);
+    const u = Math.min(1, Math.max(0, (x - a.x) * ac.x + (y - a.y) * ac.y) / ac.lengthSq());
+    const d = Math.hypot(x - (a.x + ac.x * u), y - (a.y + ac.y * u), z * 0.6);
+    zone[j] = 1 - smooth(ARMPIT.radius * 0.5, ARMPIT.radius, d);
+  }
+  const next = new Float32Array(m * B);
+  // first, lone vertices that went the other way from all around them (a bit of
+  // the sweater's side caught by the arm, or the reverse) take their neighbours' weights
+  const ARM = [IDX.upperArm_L, IDX.lowerArm_L, IDX.upperArm_R, IDX.lowerArm_R];
+  const armOf = (j) => ARM.reduce((a, b) => a + W[j * B + b], 0);
+  for (let pass = 0; pass < 2; pass++) {
+    next.set(W);
+    for (let j = 0; j < m; j++) {
+      if (nb[j].size < 2) continue;
+      let around = 0;
+      for (const o of nb[j]) around += armOf(o);
+      around /= nb[j].size;
+      if (Math.abs(armOf(j) - around) < 0.6) continue;
+      for (let b = 0; b < B; b++) {
+        let avg = 0;
+        for (const o of nb[j]) avg += W[o * B + b];
+        next[j * B + b] = avg / nb[j].size;
+      }
+      zone[j] = Math.max(zone[j], 1e-3); // write it back below
+    }
+    W.set(next);
+  }
+  for (let it = 0; it < ARMPIT.iterations; it++) {
+    next.set(W);
+    for (let j = 0; j < m; j++) {
+      if (zone[j] < 0.01 || !nb[j].size) continue;
+      const k = 0.5 * zone[j];
+      for (let b = 0; b < B; b++) {
+        let avg = 0;
+        for (const o of nb[j]) avg += W[o * B + b];
+        avg /= nb[j].size;
+        next[j * B + b] = W[j * B + b] * (1 - k) + avg * k;
+      }
+    }
+    W.set(next);
+  }
+  // back to the 4 strongest per vertex
+  for (let i = 0; i < n; i++) {
+    const j = id[i];
+    if (!zone[j]) continue;
+    const top = Array.from({ length: B }, (_, b) => [b, W[j * B + b]]).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const sum = top.reduce((a, [, v]) => a + v, 0) || 1;
+    for (let k = 0; k < 4; k++) { si[i * 4 + k] = top[k][0]; sw[i * 4 + k] = top[k][1] / sum; }
+  }
+}
+
 /** Adds skinIndex/skinWeight to a geometry (once; geometries are shared between clones). */
 function skinGeometry(geom, matrix) {
   if (geom.userData.mimoSkinned) return geom;
@@ -114,6 +211,7 @@ function skinGeometry(geom, matrix) {
     const ws = weightsFor(p, nor ? n : null);
     ws.forEach(([b, v], k) => { si[i * 4 + k] = b; sw[i * 4 + k] = v; });
   }
+  smoothArmpits(geom, matrix, si, sw);
   geom.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
   geom.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
   geom.userData.mimoSkinned = true;

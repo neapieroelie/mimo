@@ -46,8 +46,8 @@ function recolourable(mesh) {
 }
 
 /* ── hair styles ─────────────────────────────────────────
- * "Short" is the avatar's own hair. Every other style hides it (see hairCapOf) and
- * is one smooth piece fitted to the head underneath: a measured ellipsoid (skull
+ * The avatar's own painted hair is low-poly and jagged, so it is always hidden
+ * (see hairCapOf) and every style, "Short" included, is one smooth piece fitted to the head underneath: a measured ellipsoid (skull
  * centre 0, 0.793, 0.005; radii 0.189 / 0.178 / 0.189). Coordinates are
  * character space; onHead() moves the result under the head bone.
  *
@@ -78,7 +78,7 @@ function headPoint(s, phi, off, out = new THREE.Vector3()) {
  * One closed hair mass: an outer surface, an inner one just inside the head, and the edge between.
  * bottom(phi) → lowest y; thick(s, phi, k) → outward offset (k = 0 at the crown … 1 at the edge).
  */
-function hairMass({ bottom, thick, nu = 120, nv = 34 }) {
+function hairMass({ bottom, thick, nu = 160, nv = 42 }) {
   const pos = [], uv = [], idx = [];
   const p = new THREE.Vector3();
   const ring = nu + 1;
@@ -89,7 +89,8 @@ function hairMass({ bottom, thick, nu = 120, nv = 34 }) {
       for (let i = 0; i <= nu; i++) {
         const phi = (i / nu) * TAU;
         const s = sOfY(bottom(phi)) * k;
-        const off = layer === 0 ? thick(s, phi, k) : -0.006;
+        // the rim rounds off instead of ending in a hard lip
+        const off = layer === 0 ? thick(s, phi, k) * (1 - 0.6 * sm(0.88, 1, k)) : -0.006;
         push(headPoint(s, phi, off, p), (i / nu) * 6, k);
       }
     }
@@ -160,7 +161,7 @@ function strands() {
   const x = c.getContext('2d');
   x.fillStyle = '#f2f2f2'; x.fillRect(0, 0, 256, 8);
   for (let i = 0; i < 256; i += 1) {
-    const v = 205 + Math.round((Math.sin(i * 0.9) * 0.5 + Math.sin(i * 0.23 + 1) * 0.5) * 30 + (Math.random() - 0.5) * 16);
+    const v = 222 + Math.round((Math.sin(i * 0.9) * 0.5 + Math.sin(i * 0.23 + 1) * 0.5) * 12 + (Math.sin(i * 7.31) * 0.5) * 6); // gentle sheen, no grain
     x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(i, 0, 1, 8);
   }
   strandTex = new THREE.CanvasTexture(c);
@@ -170,7 +171,7 @@ function strands() {
 }
 const hairMats = new Map();
 const hairMat = (color) => {
-  if (!hairMats.has(color)) hairMats.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.72, map: strands() }));
+  if (!hairMats.has(color)) hairMats.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.6, map: strands() }));
   return hairMats.get(color);
 };
 const tieMat = new THREE.MeshStandardMaterial({ color: '#D6B4B0', roughness: 0.6 });
@@ -185,7 +186,8 @@ function add(g, geo, mat) {
 const onSkull = (yDeg, phiDeg, off = 0) => headPoint((yDeg * Math.PI) / 180, (phiDeg * Math.PI) / 180, off);
 
 // hairlines. A soft pointed fringe over the forehead (like the original hair's clumps)
-const fringe = (phi, y = 0.86, dip = 0.022, clumps = 4.5) => y - dip * Math.pow(Math.abs(Math.sin(phi * clumps)), 0.7);
+// soft rounded scallops (no sharp points)
+const fringe = (phi, y = 0.86, dip = 0.016, clumps = 4.5) => y - dip * (0.5 - 0.5 * Math.cos(phi * clumps * 2));
 /** fringe in front, `side` above the ears, `back` at the nape, blended round the head */
 const hairline = ({ front = 0.86, side = 0.8, back = 0.68, frontTo = 0.7, sideTo = 1.9 } = {}) => (phi) => {
   const a = away(phi);
@@ -195,10 +197,20 @@ const hairline = ({ front = 0.86, side = 0.8, back = 0.68, frontTo = 0.7, sideTo
   return mixf(side, back, sm(sideTo, Math.PI, a));
 };
 /** a little fuller at the crown, thinner towards the edge, with soft clumps */
-const volume = (top = 0.024, edge = 0.012, clump = 0.0035) => (s, phi, k) => mixf(top, edge, sm(0.25, 1, k)) + clump * Math.sin(phi * 16) * sm(0.3, 1, k);
+const volume = (top = 0.024, edge = 0.012, clump = 0.0012) => (s, phi, k) => mixf(top, edge, sm(0.25, 1, k)) + clump * Math.sin(phi * 16) * sm(0.3, 1, k);
 
 const STYLES = {
-  short: null, // the avatar's own hair
+  short(g, mat) {
+    // the original's short cut, rebuilt smooth: a soft fringe, tidy sides and a little tuft on top
+    add(g, hairMass({ bottom: hairline({ front: 0.855, side: 0.765, back: 0.68, frontTo: 0.8, sideTo: 1.8 }), thick: volume(0.032, 0.017) }), mat);
+    const root = onSkull(12, 165, 0.02);
+    add(g, taperedTube([
+      root,
+      root.clone().add(new THREE.Vector3(0, 0.022, -0.004)),
+      root.clone().add(new THREE.Vector3(0.006, 0.038, 0.01)),
+      root.clone().add(new THREE.Vector3(0.012, 0.04, 0.026)),
+    ], 0.02, 0.009, { segs: 24, radial: 14 }), mat);
+  },
   bald: () => {},
   bob(g, mat) {
     // chin-length all round with a fringe, flicking out a touch at the ends
@@ -369,7 +381,7 @@ function onHead(rig, g) {
  */
 export function applyLook(rig, look = DEFAULT_LOOK) {
   const L = { ...DEFAULT_LOOK, ...look };
-  const own = L.hair === 'short';
+  const own = false; // the avatar's own painted hair is always swapped for a smooth one
   rig.group.traverse((o) => {
     if (o.isMesh && o.name === 'avatar_base') {
       const u = recolourable(o);
